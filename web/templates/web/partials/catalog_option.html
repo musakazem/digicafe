@@ -1,0 +1,1 @@
+{% load web_tags %}<option value="{{ o.item.id }}"{% if o.taken %} disabled{% endif %}{% if o.item.id|stringformat:"s" == f.menu_item.value|stringformat:"s" %} selected{% endif %}>{{ o.item.name }} — {% if o.taken %}already added{% else %}{{ o.item.price|taka }}{% endif %}</option>

@@ -1,0 +1,6 @@
+{% load web_tags %}
+{# DigiCafe logo + name. Include with inverse=True for the pink tile, size="lg" for the login page. #}
+<span class="brand{% if size == 'lg' %} brand-lg{% endif %}">
+  <span class="brand-tile{% if inverse %} brand-tile-inverse{% endif %}">{% icon "utensils-crossed" %}</span>
+  DigiCafe
+</span>

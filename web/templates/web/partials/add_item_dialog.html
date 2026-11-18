@@ -1,0 +1,102 @@
+{% load web_tags %}
+{% comment %}
+  "Add to <meal>" dialog for one cell. Fields are prefixed with the cell id so every dialog on
+  the page has unique ids. The "From catalog / New item" tabs are two radio buttons; CSS (:has)
+  shows the matching fields, so no JavaScript is needed. When the server rejects the form, the
+  whole page is rendered again with this dialog marked data-auto-open and the errors filled in.
+{% endcomment %}
+{% with f=cell.form dialog_id="add-"|add:cell.id %}
+<dialog id="{{ dialog_id }}" class="dialog" aria-labelledby="{{ dialog_id }}-title"{% if cell.auto_open %} data-auto-open{% endif %}>
+  <form method="post" action="{% url 'web:add-item' %}" class="dialog-body add-form" data-pending-form>
+    {% csrf_token %}
+    <input type="hidden" name="cell" value="{{ cell.id }}">
+    <input type="hidden" name="week" value="{{ week }}">
+    {{ f.date }}{{ f.meal_type }}
+
+    <div class="dialog-header">
+      <h2 class="dialog-title" id="{{ dialog_id }}-title">Add to {{ cell.label|lower }}</h2>
+      <p class="dialog-description">{{ date|date:"l, j F" }}</p>
+    </div>
+
+    <div class="field-group">
+      {% if f.non_field_errors %}
+        <div class="alert alert-destructive" role="alert">{{ f.non_field_errors.0 }}</div>
+      {% endif %}
+
+      <div class="tabs" role="radiogroup" aria-label="Item source">
+        <label class="tab"><input type="radio" name="{{ f.mode.html_name }}" value="existing"{% if f.mode.value != 'new' %} checked{% endif %}> From catalog</label>
+        <label class="tab"><input type="radio" name="{{ f.mode.html_name }}" value="new"{% if f.mode.value == 'new' %} checked{% endif %}> New item</label>
+      </div>
+
+      <div class="mode-existing field"{% if f.menu_item.errors %} data-invalid{% endif %}>
+        <label class="field-label" for="{{ f.menu_item.id_for_label }}">Menu item</label>
+        <select class="input" id="{{ f.menu_item.id_for_label }}" name="{{ f.menu_item.html_name }}"
+                {% if f.menu_item.errors %}aria-invalid="true"{% endif %}>
+          <option value="">Choose an item</option>
+          {% if cell.suggested %}
+            <optgroup label="{{ cell.label }}">
+              {% for o in cell.suggested %}{% include "web/partials/catalog_option.html" %}{% endfor %}
+            </optgroup>
+          {% endif %}
+          {% if cell.others %}
+            <optgroup label="Other items">
+              {% for o in cell.others %}{% include "web/partials/catalog_option.html" %}{% endfor %}
+            </optgroup>
+          {% endif %}
+        </select>
+        {% if f.menu_item.errors %}<p class="field-error">{{ f.menu_item.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div class="mode-new stack-field-group">
+        <div class="field"{% if f.name.errors %} data-invalid{% endif %}>
+          <label class="field-label" for="{{ f.name.id_for_label }}">Name</label>
+          <input class="input" id="{{ f.name.id_for_label }}" name="{{ f.name.html_name }}" value="{{ f.name.value|default:'' }}"
+                 maxlength="150" {% if f.name.errors %}aria-invalid="true"{% endif %}>
+          {% if f.name.errors %}<p class="field-error">{{ f.name.errors.0 }}</p>{% endif %}
+        </div>
+        <div class="field">
+          <label class="field-label" for="{{ f.description.id_for_label }}">Description <span class="muted font-normal">(optional)</span></label>
+          <textarea class="input textarea" id="{{ f.description.id_for_label }}" name="{{ f.description.html_name }}" rows="2">{{ f.description.value|default:'' }}</textarea>
+        </div>
+        <div class="grid-2">
+          <div class="field"{% if f.price.errors %} data-invalid{% endif %}>
+            <label class="field-label" for="{{ f.price.id_for_label }}">Price (৳)</label>
+            <input class="input" id="{{ f.price.id_for_label }}" name="{{ f.price.html_name }}" inputmode="decimal"
+                   value="{{ f.price.value|default:'' }}" {% if f.price.errors %}aria-invalid="true"{% endif %}>
+            {% if f.price.errors %}<p class="field-error">{{ f.price.errors.0 }}</p>{% endif %}
+          </div>
+          <div class="field">
+            <label class="field-label" for="{{ f.category.id_for_label }}">Category</label>
+            <select class="input" id="{{ f.category.id_for_label }}" name="{{ f.category.html_name }}">
+              {% for value, label in f.category.field.choices %}
+                <option value="{{ value }}"{% if f.category.value == value %} selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <p class="field-description">The item is also saved to the catalog for reuse.</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="field"{% if f.quantity.errors %} data-invalid{% endif %}>
+          <label class="field-label" for="{{ f.quantity.id_for_label }}">Plates available</label>
+          <input class="input" id="{{ f.quantity.id_for_label }}" name="{{ f.quantity.html_name }}" inputmode="numeric"
+                 placeholder="e.g. 50" value="{{ f.quantity.value|default:'' }}" {% if f.quantity.errors %}aria-invalid="true"{% endif %}>
+          {% if f.quantity.errors %}<p class="field-error">{{ f.quantity.errors.0 }}</p>{% endif %}
+        </div>
+        <div class="field"{% if f.price_override.errors %} data-invalid{% endif %}>
+          <label class="field-label" for="{{ f.price_override.id_for_label }}">Price that day <span class="muted font-normal">(optional)</span></label>
+          <input class="input" id="{{ f.price_override.id_for_label }}" name="{{ f.price_override.html_name }}" inputmode="decimal"
+                 placeholder="Default price" value="{{ f.price_override.value|default:'' }}" {% if f.price_override.errors %}aria-invalid="true"{% endif %}>
+          {% if f.price_override.errors %}<p class="field-error">{{ f.price_override.errors.0 }}</p>{% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="dialog-footer">
+      <button type="button" class="btn btn-outline" commandfor="{{ dialog_id }}" command="close">Cancel</button>
+      <button type="submit" class="btn btn-primary" data-pending-label="Adding…">Add item</button>
+    </div>
+  </form>
+</dialog>
+{% endwith %}

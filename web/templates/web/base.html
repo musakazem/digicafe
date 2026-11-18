@@ -1,0 +1,23 @@
+{% load static %}<!doctype html>
+{# data-theme pins light or dark; without it the device setting decides (see app.css). #}
+<html lang="en"{% if theme != "system" %} data-theme="{{ theme }}"{% endif %}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}DigiCafe{% endblock %}</title>
+  <link rel="preload" href="{% static 'web/fonts/geist-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{% static 'web/app.css' %}">
+  <script src="{% static 'web/app.js' %}" defer></script>
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  {% if messages %}
+    {# Django's messages framework stands in for the sonner toasts: set before a redirect, shown once. #}
+    <div class="toasts" role="status">
+      {% for message in messages %}
+        <div class="toast toast-{{ message.tags }}">{{ message }}</div>
+      {% endfor %}
+    </div>
+  {% endif %}
+  {% block body %}{% endblock %}
+</body>
+</html>

@@ -49,6 +49,8 @@ INSTALLED_APPS = [
     'corsheaders',
     # Local apps
     'users',
+    'menu',
+    'web',  # server-rendered (Django templates) frontend, mounted at /web/
 ]
 
 MIDDLEWARE = [
@@ -74,6 +76,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'web.theme.theme',
             ],
         },
     },
@@ -132,6 +135,10 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+
+
+# Session login for the template frontend (web/). The API keeps using JWTs.
+LOGIN_URL = 'web:login'
 
 
 # Email

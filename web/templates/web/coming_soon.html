@@ -1,0 +1,12 @@
+{% extends "web/base.html" %}
+{% block title %}Coming soon · DigiCafe{% endblock %}
+{% block body %}
+<div class="centered-page">
+  <h1 class="text-2xl font-semibold">Coming soon</h1>
+  <p class="muted text-sm">Only the admin area exists so far.</p>
+  <form method="post" action="{% url 'web:logout' %}">
+    {% csrf_token %}
+    <button type="submit" class="link-button text-sm">Sign out</button>
+  </form>
+</div>
+{% endblock %}

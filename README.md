@@ -68,6 +68,29 @@ All request and response bodies are JSON with `snake_case` field names.
 Send the access token as `Authorization: Bearer <access>`. Access tokens last 30 minutes,
 refresh tokens 7 days.
 
+## Template frontend (experimental)
+
+A server-rendered version of the login and weekly-menu admin pages lives in the `web/` app,
+next to the API. It uses Django templates and session login instead of React and JWTs.
+
+```bash
+python manage.py migrate
+python manage.py seed_demo_menu     # demo dishes and menus (DEBUG only; replaces existing menus)
+python manage.py runserver
+```
+
+Then open http://localhost:8000/web/ and sign in with the development admin:
+
+| Email | Password |
+|---|---|
+| `admin@digicafe.test` | `digicafe-admin` |
+
+If the login doesn't work, run `python manage.py create_dev_admin` to create or reset it.
+It's for local development only: the command refuses to run when `DJANGO_DEBUG` is off.
+
+Menu rules live in `menu/services.py` so a future DRF menu endpoint can share them with the
+template views.
+
 ## Running the tests
 
 ```bash
@@ -100,6 +123,8 @@ pip freeze > requirements.txt           # after installing a new package
 ```
 config/            project settings, root URLs, WSGI/ASGI entry points
 users/             custom User model (email login + role), admin profile, auth endpoints
+menu/              menu models (catalog, daily menus) and the planning/publishing rules
+web/               server-rendered frontend (templates, static CSS/JS) mounted at /web/
 manage.py          Django command-line tool
 requirements.txt   pinned Python dependencies
 .env.example       template for local environment variables

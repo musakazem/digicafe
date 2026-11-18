@@ -1,0 +1,59 @@
+{% extends "web/admin_layout.html" %}
+{% load web_tags %}
+{% block title %}Weekly menu · DigiCafe Admin{% endblock %}
+{% block content %}
+<div class="stack-4">
+  <div class="page-head">
+    <div>
+      <h1 class="text-2xl font-semibold">Weekly menu</h1>
+      <p class="muted text-sm">{{ first|date:"D j M" }} – {{ last|date:"D j M Y" }}</p>
+    </div>
+    {# Week navigation is plain links with ?week=N, so it's bookmarkable and the back button works. #}
+    <div class="week-nav">
+      <a class="btn btn-outline btn-icon" href="?week={{ week|add:-1 }}" aria-label="Previous week">{% icon "chevron-left" %}</a>
+      {% if week == 0 %}
+        <span class="btn btn-outline" aria-disabled="true">This week</span>
+      {% else %}
+        <a class="btn btn-outline" href="?week=0">This week</a>
+      {% endif %}
+      <a class="btn btn-outline btn-icon" href="?week={{ week|add:1 }}" aria-label="Next week">{% icon "chevron-right" %}</a>
+    </div>
+  </div>
+
+  <p class="info-banner">
+    {% icon "calendar-clock" "icon icon-4 shrink-0" %}
+    <span>Planning is open until <strong>{{ last_planning_day|date:"l j M" }}</strong>. Drafts
+      stay hidden from students until you publish them.</span>
+  </p>
+
+  <div class="week-table">
+    <div class="week-head week-grid">
+      <div class="week-head-cell">Day</div>
+      {% for meal in meal_headers %}
+        <div class="week-head-cell week-head-meal">
+          <span class="meal-chip {{ meal.chip }}">{% icon meal.icon "icon icon-3" %}</span>
+          {{ meal.label }}
+          <span class="muted font-normal ml-auto">plates · price</span>
+        </div>
+      {% endfor %}
+    </div>
+
+    {% for row in rows %}
+      <div class="day-row week-grid{% if row.is_today %} is-today{% endif %}{% if row.is_past %} is-past{% endif %}">
+        {% if row.is_today or row.editable %}<span class="day-edge" aria-hidden="true"></span>{% endif %}
+        <div class="day-label">
+          <div class="day-name-wrap">
+            <span class="day-name">{{ row.date|date:"l" }}</span>
+            <span class="day-date">{{ row.date|date:"j M" }}</span>
+          </div>
+          {% if row.is_today %}<span class="badge badge-pink">Today</span>{% endif %}
+          {% if row.editable %}<span class="badge badge-parrot-soft">Planning</span>{% endif %}
+        </div>
+        {% for cell in row.meals %}
+          {% include "web/partials/meal_cell.html" with date=row.date %}
+        {% endfor %}
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

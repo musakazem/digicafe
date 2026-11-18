@@ -1,0 +1,35 @@
+{% extends "web/auth_layout.html" %}
+{% block title %}Sign in · DigiCafe{% endblock %}
+{% block auth_content %}
+<div class="card card-login">
+  <div class="card-header">
+    <h1 class="card-title text-2xl">Sign in</h1>
+    <p class="card-description">Enter your email and password to continue.</p>
+  </div>
+  <div class="card-content">
+    {# The browser checks the format first (type="email", required); the server re-checks everything. #}
+    <form method="post" action="{% url 'web:login' %}" class="field-group" data-pending-form>
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+      {% if form.non_field_errors %}
+        <div class="alert alert-destructive" role="alert">{{ form.non_field_errors.0 }}</div>
+      {% endif %}
+      <div class="field"{% if form.email.errors %} data-invalid{% endif %}>
+        <label class="field-label" for="email">Email</label>
+        <input class="input input-lg" id="email" name="email" type="email" autocomplete="email"
+               placeholder="you@university.edu" value="{{ form.email.value|default:'' }}" required
+               {% if form.email.errors %}aria-invalid="true" aria-describedby="email-error"{% endif %}>
+        {% if form.email.errors %}<p class="field-error" id="email-error">{{ form.email.errors.0 }}</p>{% endif %}
+      </div>
+      <div class="field"{% if form.password.errors %} data-invalid{% endif %}>
+        <label class="field-label" for="password">Password</label>
+        <input class="input input-lg" id="password" name="password" type="password"
+               autocomplete="current-password" required
+               {% if form.password.errors %}aria-invalid="true" aria-describedby="password-error"{% endif %}>
+        {% if form.password.errors %}<p class="field-error" id="password-error">{{ form.password.errors.0 }}</p>{% endif %}
+      </div>
+      <button type="submit" class="btn btn-primary btn-xl" data-pending-label="Signing in…">Sign in</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

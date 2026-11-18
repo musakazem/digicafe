@@ -1,0 +1,57 @@
+{% extends "web/base.html" %}
+{% load web_tags %}
+{% block body_class %}app{% endblock %}
+{% block body %}
+<div class="admin-shell">
+  <header class="admin-header">
+    <div class="admin-header-inner">
+      <div class="admin-header-brand">
+        {% include "web/partials/brand.html" with inverse=True %}
+        <span class="badge badge-marigold hide-mobile">Admin</span>
+      </div>
+      <nav class="admin-nav">
+        {% url 'web:admin-home' as weekly_url %}
+        <a href="{{ weekly_url }}" class="nav-link{% if request.path == weekly_url %} active{% endif %}"
+           {% if request.path == weekly_url %}aria-current="page"{% endif %}>Weekly menu</a>
+      </nav>
+
+      {# <details> gives a click-to-open menu with no JavaScript; app.js closes it on outside clicks. #}
+      <details class="account-menu" data-dismissable>
+        <summary class="btn btn-header-ghost">
+          {% icon "user" "icon show-mobile" %}
+          <span class="hide-mobile">{{ user.full_name }}</span>
+          {% icon "chevron-down" %}
+        </summary>
+        <div class="menu-content">
+          <div class="menu-label">
+            <div class="font-medium">{{ user.full_name }}</div>
+            <div class="muted text-xs">{{ user.email }}</div>
+          </div>
+          <hr class="menu-separator">
+          <form method="post" action="{% url 'web:set-theme' %}" class="theme-switch" aria-label="Theme">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button type="submit" name="theme" value="light" aria-pressed="{% if theme == 'light' %}true{% else %}false{% endif %}">{% icon "sun" %} Light</button>
+            <button type="submit" name="theme" value="dark" aria-pressed="{% if theme == 'dark' %}true{% else %}false{% endif %}">{% icon "moon" %} Dark</button>
+            <button type="submit" name="theme" value="system" aria-pressed="{% if theme == 'system' %}true{% else %}false{% endif %}">{% icon "monitor" %} System</button>
+          </form>
+          <hr class="menu-separator">
+          {% if dev_tools %}
+            <form method="post" action="{% url 'web:reset-demo' %}">
+              {% csrf_token %}
+              <button type="submit" class="menu-item">{% icon "rotate-ccw" %} Reset demo data</button>
+            </form>
+          {% endif %}
+          <form method="post" action="{% url 'web:logout' %}">
+            {% csrf_token %}
+            <button type="submit" class="menu-item">{% icon "log-out" %} Sign out</button>
+          </form>
+        </div>
+      </details>
+    </div>
+  </header>
+  <main class="admin-main">
+    {% block content %}{% endblock %}
+  </main>
+</div>
+{% endblock %}

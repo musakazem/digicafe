@@ -1,0 +1,55 @@
+{% load web_tags %}
+{# One meal (breakfast or lunch) for one day: a compact list of dishes plus actions. #}
+<div class="meal-cell{% if cell.is_draft %} is-draft{% endif %}">
+  <div class="meal-cell-label">
+    <span class="meal-chip {{ cell.chip }}">{% icon cell.icon "icon icon-3" %}</span>
+    {{ cell.label }}
+  </div>
+
+  {% if cell.items %}
+    <ul class="dish-list">
+      {% for entry in cell.items %}
+        <li class="dish">
+          <span class="dish-name">{{ entry.menu_item.name }}</span>
+          <span class="dish-meta">
+            {{ entry.available_quantity }} ·
+            {% if entry.price_override is not None %}
+              <span class="price-override">{{ entry.price_override|taka }}</span>
+            {% else %}
+              {{ entry.menu_item.price|taka }}
+            {% endif %}
+          </span>
+          {% if cell.can_remove %}
+            <form method="post" action="{% url 'web:remove-item' entry.id %}" class="contents">
+              {% csrf_token %}
+              <input type="hidden" name="week" value="{{ week }}">
+              <button type="submit" class="btn-remove" aria-label="Remove {{ entry.menu_item.name }}">{% icon "x" %}</button>
+            </form>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% elif not cell.has_footer %}
+    <p class="muted text-sm">—</p>
+  {% endif %}
+
+  {% if cell.has_footer %}
+    <div class="meal-footer">
+      {% if not cell.items %}<span class="muted text-sm">—</span>{% endif %}
+      {% if cell.is_draft %}<span class="badge badge-marigold-solid">Draft</span>{% endif %}
+      {% if cell.show_status and cell.is_published %}<span class="badge badge-parrot-soft">Published</span>{% endif %}
+      {% if cell.form %}
+        <div class="meal-actions">
+          <button type="button" class="btn btn-add" commandfor="add-{{ cell.id }}" command="show-modal">
+            {% icon "plus" %} Add
+          </button>
+          {% if cell.is_draft %}
+            <button type="button" class="btn btn-publish" commandfor="publish-{{ cell.id }}" command="show-modal">Publish</button>
+          {% endif %}
+        </div>
+        {% include "web/partials/add_item_dialog.html" %}
+        {% if cell.is_draft %}{% include "web/partials/publish_dialog.html" %}{% endif %}
+      {% endif %}
+    </div>
+  {% endif %}
+</div>

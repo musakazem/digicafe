@@ -1,0 +1,26 @@
+{% extends "web/base.html" %}
+{% load static %}
+{% comment %}
+  Sign-in screen. Same layout as the React AuthLayout: on desktop the form sits on a deep
+  "night" panel on the left and the dusk courtyard photo fills the right; on phones the photo
+  becomes a banner that fades into the dark form area below it.
+{% endcomment %}
+{% block body_class %}auth{% endblock %}
+{% block body %}
+<div class="auth-shell">
+  <div class="auth-photo">
+    <img src="{% static 'web/img/campus-dusk-courtyard.jpg' %}"
+         alt="ULAB campus courtyard at dusk, with vines hanging from round skylights">
+    <div class="auth-photo-fade-side"></div>
+    <div class="auth-photo-fade-top"></div>
+    <div class="auth-photo-fade-bottom"></div>
+    <a href="{% url 'web:home' %}" class="auth-brand-mobile">{% include "web/partials/brand.html" with inverse=True size="lg" %}</a>
+  </div>
+  <div class="auth-panel">
+    <a href="{% url 'web:home' %}" class="auth-brand-desktop">{% include "web/partials/brand.html" with inverse=True size="lg" %}</a>
+    <div class="auth-content">
+      <div class="auth-card-wrap">{% block auth_content %}{% endblock %}</div>
+    </div>
+  </div>
+</div>
+{% endblock %}

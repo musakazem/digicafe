@@ -1,0 +1,30 @@
+{% load web_tags %}
+{# "Are you sure?" step before a draft meal becomes visible to students. #}
+{% with dialog_id="publish-"|add:cell.id %}
+<dialog id="{{ dialog_id }}" class="dialog dialog-alert" role="alertdialog" aria-labelledby="{{ dialog_id }}-title" aria-describedby="{{ dialog_id }}-desc">
+  <div class="dialog-body">
+    <div class="dialog-header dialog-header-alert">
+      <span class="alert-media">{% icon "send" %}</span>
+      <h2 class="dialog-title" id="{{ dialog_id }}-title">Publish {{ cell.label|lower }} for {{ date|date:"l, j F" }}?</h2>
+      <p class="dialog-description" id="{{ dialog_id }}-desc">
+        Students will be able to see and reserve these {{ cell.items|length|dishes }}. You can still add dishes
+        afterwards, but you won't be able to remove them.
+      </p>
+    </div>
+    <ul class="publish-list">
+      {% for entry in cell.items %}
+        <li>
+          <span class="dish-name">{{ entry.menu_item.name }}</span>
+          <span class="dish-meta">{{ entry.available_quantity }} · {{ entry.price|taka }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+    <form method="post" action="{% url 'web:publish-menu' cell.menu.id %}" class="dialog-footer" data-pending-form>
+      {% csrf_token %}
+      <input type="hidden" name="week" value="{{ week }}">
+      <button type="button" class="btn btn-outline" commandfor="{{ dialog_id }}" command="close" autofocus>Keep as draft</button>
+      <button type="submit" class="btn btn-publish-lg" data-pending-label="Publishing…">Publish</button>
+    </form>
+  </div>
+</dialog>
+{% endwith %}
