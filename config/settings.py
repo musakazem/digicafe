@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     # Local apps
     'users',
     'menu',
+    'reservations',
     'web',  # server-rendered (Django templates) frontend, mounted at /web/
 ]
 
@@ -98,6 +99,12 @@ DATABASES = {
 
 # Custom user model: log in with email, has a role (admin / student / organization)
 AUTH_USER_MODEL = 'users.User'
+
+# Admins sign in with email (ModelBackend); students with their student ID (StudentIdBackend).
+AUTHENTICATION_BACKENDS = [
+    'django.contrib.auth.backends.ModelBackend',
+    'users.backends.StudentIdBackend',
+]
 
 
 # Password validation

@@ -1,0 +1,12 @@
+{% extends "web/base.html" %}
+{% block title %}Student profile missing · DigiCafe{% endblock %}
+{% block body %}
+<div class="centered-page">
+  <h1 class="text-2xl font-semibold">Your student profile isn't set up</h1>
+  <p class="muted text-sm">This account has no student ID on record, so it can't reserve meals yet. Ask the cafeteria office to add your student details.</p>
+  <form method="post" action="{% url 'web:logout' %}">
+    {% csrf_token %}
+    <button type="submit" class="link-button text-sm">Sign out</button>
+  </form>
+</div>
+{% endblock %}

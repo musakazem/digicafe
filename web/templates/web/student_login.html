@@ -1,0 +1,64 @@
+{% extends "web/auth_layout.html" %}
+{% comment %}
+  Student sign-in. step is decided by the server:
+    id            enter your student ID
+    set_password  first sign-in: choose a password (creates the account)
+    password      sign in with your password
+{% endcomment %}
+{% block title %}Student sign in · DigiCafe{% endblock %}
+{% block auth_content %}
+<div class="card card-login">
+  {% if step == 'id' %}
+    <div class="card-header">
+      <h1 class="card-title text-2xl">Student sign in</h1>
+      <p class="card-description">Enter your student ID to continue.</p>
+    </div>
+    <div class="card-content">
+      <form method="post" action="{% url 'web:student-login' %}" class="field-group" data-pending-form novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+        <input type="hidden" name="step" value="id">
+        {% include "web/partials/text_field.html" with field=id_form.student_id label="Student ID" inputmode="numeric" autocomplete="username" placeholder="243014129" %}
+        <button type="submit" class="btn btn-primary btn-xl" data-pending-label="Checking…">Continue</button>
+        <p class="text-sm muted text-center">Cafeteria staff? <a class="link" href="{% url 'web:login' %}">Sign in with your email</a></p>
+      </form>
+    </div>
+
+  {% else %}
+    <div class="card-header">
+      {% if step == 'set_password' %}
+        <h1 class="card-title text-2xl">Welcome, {{ roster_entry.full_name }}</h1>
+        <p class="card-description">This is your first time signing in. Choose a password; you'll use it with your student ID from now on.</p>
+      {% else %}
+        <h1 class="card-title text-2xl">Welcome back</h1>
+        <p class="card-description">Enter your password to sign in.</p>
+      {% endif %}
+    </div>
+    <div class="card-content">
+      <form method="post" action="{% url 'web:student-login' %}" class="field-group" data-pending-form novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+        <input type="hidden" name="step" value="{{ step }}">
+        <input type="hidden" name="student_id" value="{{ student_id }}">
+        <div class="signed-in-as">
+          <div>
+            <div class="font-medium">{{ roster_entry.full_name }}</div>
+            <div class="muted text-xs">Student ID {{ student_id }}</div>
+          </div>
+          <a class="link text-sm" href="{% url 'web:student-login' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Not you?</a>
+        </div>
+        {# Lets password managers save the ID together with the password. #}
+        <input type="text" name="username" value="{{ student_id }}" autocomplete="username" hidden>
+        {% if step == 'set_password' %}
+          {% include "web/partials/text_field.html" with field=form.password label="New password" type="password" autocomplete="new-password" %}
+          {% include "web/partials/text_field.html" with field=form.password_confirm label="Confirm password" type="password" autocomplete="new-password" %}
+          <button type="submit" class="btn btn-primary btn-xl" data-pending-label="Setting up…">Set password and sign in</button>
+        {% else %}
+          {% include "web/partials/text_field.html" with field=form.password label="Password" type="password" autocomplete="current-password" %}
+          <button type="submit" class="btn btn-primary btn-xl" data-pending-label="Signing in…">Sign in</button>
+        {% endif %}
+      </form>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

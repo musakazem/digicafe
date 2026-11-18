@@ -51,7 +51,7 @@ QUANTITIES = [80, 60, 50, 40, 70, 30]
 
 @transaction.atomic
 def seed_demo_menu():
-    """Replaces all menus and dishes with demo data.
+    """Replaces all menus, dishes and reservations with demo data.
 
     Seeds every working day from a week ago to a week ahead:
       past + today          -> published
@@ -59,6 +59,9 @@ def seed_demo_menu():
       the 2 after that      -> drafts
       the rest              -> empty, ready to plan
     """
+    from reservations.models import Reservation  # reservations point at menu dishes
+
+    Reservation.objects.all().delete()
     DailyMenuItem.objects.all().delete()
     DailyMenu.objects.all().delete()
     MenuItem.objects.all().delete()

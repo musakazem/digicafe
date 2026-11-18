@@ -29,6 +29,7 @@
         {% if form.password.errors %}<p class="field-error" id="password-error">{{ form.password.errors.0 }}</p>{% endif %}
       </div>
       <button type="submit" class="btn btn-primary btn-xl" data-pending-label="Signing in…">Sign in</button>
+      <p class="text-sm muted text-center">Student? <a class="link" href="{% url 'web:student-login' %}">Sign in with your student ID</a></p>
     </form>
   </div>
 </div>

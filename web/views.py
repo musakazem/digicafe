@@ -64,18 +64,22 @@ def login_view(request):
 
 @require_POST
 def logout_view(request):
+    was_student = request.user.is_authenticated and request.user.role == User.Role.STUDENT
     logout(request)
-    return redirect('web:login')
+    return redirect('web:student-login' if was_student else 'web:login')
 
 
 @require_GET
 def home(request):
     """'/' sends each user to the right place."""
     if not request.user.is_authenticated:
-        return redirect('web:login')
+        # Students are most visitors; the student sign-in links to the staff one.
+        return redirect('web:student-login')
     if request.user.role == User.Role.ADMIN:
         return redirect('web:admin-home')
-    # Student and organization areas don't exist yet.
+    if request.user.role == User.Role.STUDENT:
+        return redirect('web:student-menu')
+    # The organization area doesn't exist yet.
     return render(request, 'web/coming_soon.html')
 
 

@@ -1,0 +1,51 @@
+{% load web_tags %}
+{% comment %}
+  makeReservation(dailyMenuItemId, qty, donationAmt) for one dish. The total updates as you type
+  when JavaScript is on (app.js, [data-total]); the server works out the real amount either way.
+{% endcomment %}
+{% with f=dish.form entry=dish.entry %}
+<dialog id="reserve-{{ entry.id }}" class="dialog" aria-labelledby="reserve-{{ entry.id }}-title"{% if dish.auto_open %} data-auto-open{% endif %}>
+  <form method="post" action="{% url 'web:reserve' %}" class="dialog-body" data-pending-form
+        data-total data-price="{{ entry.price|stringformat:"s" }}">
+    {% csrf_token %}
+    <input type="hidden" name="daily_menu_item" value="{{ entry.id }}">
+    <input type="hidden" name="date" value="{{ selected_date|date:'Y-m-d' }}">
+    <input type="hidden" name="meal" value="{{ selected_meal }}">
+
+    <div class="dialog-header">
+      <h2 class="dialog-title" id="reserve-{{ entry.id }}-title">Reserve {{ entry.menu_item.name }}</h2>
+      <p class="dialog-description">{{ selected_meal_label }} · {{ selected_date_label }} · {{ entry.price|taka }} a plate</p>
+    </div>
+
+    <div class="field-group">
+      {% if f.non_field_errors %}
+        <div class="alert alert-destructive" role="alert">{{ f.non_field_errors.0 }}</div>
+      {% endif %}
+      <div class="grid-2">
+        <div class="field"{% if f.quantity.errors %} data-invalid{% endif %}>
+          <label class="field-label" for="qty-{{ entry.id }}">Plates</label>
+          <input class="input" id="qty-{{ entry.id }}" name="{{ f.quantity.html_name }}" type="number" inputmode="numeric"
+                 min="1" max="{% if dish.max_plates %}{{ dish.max_plates }}{% else %}{{ max_plates }}{% endif %}"
+                 value="{{ f.quantity.value|default:1 }}" data-qty required
+                 {% if f.quantity.errors %}aria-invalid="true"{% endif %}>
+          {% if f.quantity.errors %}<p class="field-error">{{ f.quantity.errors.0 }}</p>{% endif %}
+        </div>
+        <div class="field"{% if f.donation_amount.errors %} data-invalid{% endif %}>
+          <label class="field-label" for="donation-{{ entry.id }}">Donation (৳) <span class="muted font-normal">(optional)</span></label>
+          <input class="input" id="donation-{{ entry.id }}" name="{{ f.donation_amount.html_name }}" inputmode="decimal"
+                 placeholder="0" value="{% if f.donation_amount.value and f.donation_amount.value != '0' %}{{ f.donation_amount.value }}{% endif %}" data-donation
+                 {% if f.donation_amount.errors %}aria-invalid="true"{% endif %}>
+          {% if f.donation_amount.errors %}<p class="field-error">{{ f.donation_amount.errors.0 }}</p>{% endif %}
+        </div>
+      </div>
+      <p class="field-description">Donations pay for meals for people in need through DigiCafe's partner organizations.</p>
+      <p class="reserve-total">Total <strong data-total-output>{{ entry.price|taka }}</strong></p>
+    </div>
+
+    <div class="dialog-footer">
+      <button type="button" class="btn btn-outline" commandfor="reserve-{{ entry.id }}" command="close">Cancel</button>
+      <button type="submit" class="btn btn-primary" data-pending-label="Reserving…">Reserve</button>
+    </div>
+  </form>
+</dialog>
+{% endwith %}

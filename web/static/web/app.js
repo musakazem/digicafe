@@ -15,6 +15,22 @@ if (!('commandForElement' in HTMLButtonElement.prototype)) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  // Reserve dialogs: keep the "Total" line in step with plates and donation.
+  document.querySelectorAll('form[data-total]').forEach((form) => {
+    const price = Number(form.dataset.price)
+    const qty = form.querySelector('[data-qty]')
+    const donation = form.querySelector('[data-donation]')
+    const output = form.querySelector('[data-total-output]')
+    const update = () => {
+      const plates = Math.max(0, Math.floor(Number(qty.value) || 0))
+      const extra = Math.max(0, Number(donation.value) || 0)
+      const total = price * plates + extra
+      output.textContent = '৳' + total.toLocaleString('en-US', { maximumFractionDigits: 2 })
+    }
+    form.addEventListener('input', update)
+    update()
+  })
+
   // 2. After the server rejects a dialog's form, it re-renders the page with that dialog marked;
   //    reopen it so the admin sees the errors where they typed.
   document.querySelector('dialog[data-auto-open]')?.showModal()

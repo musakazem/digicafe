@@ -1,0 +1,13 @@
+{# One labelled input with its error. Pass field, label, and optionally type, autocomplete, placeholder, inputmode, optional. #}
+<div class="field"{% if field.errors %} data-invalid{% endif %}>
+  <label class="field-label" for="{{ field.id_for_label }}">{{ label }}{% if optional %} <span class="muted font-normal">(optional)</span>{% endif %}</label>
+  <input class="input input-lg" id="{{ field.id_for_label }}" name="{{ field.html_name }}" type="{{ type|default:'text' }}"
+         {% if type != 'password' %}value="{{ field.value|default_if_none:'' }}"{% endif %}
+         {% if autocomplete %}autocomplete="{{ autocomplete }}"{% endif %}
+         {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}
+         {% if inputmode %}inputmode="{{ inputmode }}"{% endif %}
+         {% if field.errors %}aria-invalid="true" aria-describedby="{{ field.id_for_label }}-error"{% endif %}>
+  {% if field.errors %}
+    <p class="field-error" id="{{ field.id_for_label }}-error">{{ field.errors|join:" " }}</p>
+  {% endif %}
+</div>

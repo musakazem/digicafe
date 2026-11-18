@@ -6,7 +6,9 @@ from django.test import TestCase
 from django.urls import reverse
 
 from menu.models import DailyMenu, DailyMenuItem, MenuItem
-from users.models import User
+from reservations.models import Reservation
+from users.models import EnrolledStudent, StudentProfile, User
+from users.services import set_up_student_account
 
 WEDNESDAY = date(2026, 11, 18)
 TOMORROW = date(2026, 11, 19)
@@ -53,7 +55,14 @@ class AccessTests(TestCase):
     def test_student_cannot_open_admin(self):
         student = User.objects.create_user('s@ulab.edu.bd', 'x', full_name='S', role='student')
         self.client.force_login(student)
-        self.assertRedirects(self.client.get(reverse('web:admin-home')), reverse('web:home'))
+        self.assertRedirects(self.client.get(reverse('web:admin-home')), reverse('web:home'), target_status_code=302)
+        # No student profile yet: the portal explains instead of crashing.
+        res = self.client.get(reverse('web:home'), follow=True)
+        self.assertContains(res, "Your student profile isn't set up", status_code=403)
+
+    def test_organization_sees_coming_soon(self):
+        org = User.objects.create_user('o@ngo.org', 'x', full_name='O', role='organization')
+        self.client.force_login(org)
         self.assertContains(self.client.get(reverse('web:home')), 'Coming soon')
 
     def test_logout_requires_post(self):
@@ -168,3 +177,157 @@ class ThemeTests(TestCase):
         self.assertNotIn('digicafe_theme', res.cookies)
         self.client.cookies['digicafe_theme'] = 'neon'
         self.assertContains(self.client.get(reverse('web:admin-home')), '<html lang="en">')
+
+
+class StudentLoginTests(TestCase):
+    url = reverse('web:student-login')
+
+    def setUp(self):
+        EnrolledStudent.objects.create(student_id='243014129', full_name='Muhammad Musa Kazem')
+
+    def post(self, **data):
+        return self.client.post(self.url, data)
+
+    def test_guests_land_on_student_sign_in(self):
+        self.assertRedirects(self.client.get(reverse('web:home')), self.url)
+        res = self.client.get(reverse('web:student-menu'))
+        self.assertRedirects(res, f"{self.url}?next={reverse('web:student-menu')}")
+
+    def test_id_must_be_on_the_roster_and_well_formed(self):
+        self.assertContains(self.post(student_id='12345'), 'Enter your 9-digit student ID')
+        self.assertContains(self.post(student_id='245014129'), '9-digit')  # semester 5 doesn't exist
+        self.assertContains(self.post(student_id='243014999'), 'find student ID 243014999')
+
+    def test_first_sign_in_sets_password(self):
+        res = self.post(student_id=' 243 014 129 ', step='id')
+        self.assertContains(res, 'Welcome, Muhammad Musa Kazem')
+        self.assertContains(res, 'Choose a password')
+        self.assertFalse(User.objects.exists())
+
+        res = self.post(student_id='243014129', step='set_password', password='lentil-soup-42', password_confirm='nope')
+        self.assertContains(res, 'match')
+        self.assertContains(self.post(student_id='243014129', step='set_password', password='', password_confirm=''),
+                            'Choose a password')
+
+        res = self.post(student_id='243014129', step='set_password', password='lentil-soup-42', password_confirm='lentil-soup-42')
+        self.assertRedirects(res, reverse('web:student-menu'))
+        user = User.objects.get()
+        self.assertEqual((user.full_name, user.role, user.email), ('Muhammad Musa Kazem', 'student', None))
+        self.assertEqual(user.student_profile.student_id, '243014129')
+        page = self.client.get(reverse('web:student-menu'))
+        self.assertContains(page, 'Student ID 243014129')  # account menu, instead of an email
+        self.assertNotContains(page, 'None')
+
+    def test_later_sign_ins_use_the_password(self):
+        user = set_up_student_account(EnrolledStudent.objects.get(), 'lentil-soup-42')
+        res = self.post(student_id='243014129', step='id')
+        self.assertContains(res, 'Welcome back')
+        self.assertNotContains(res, 'Confirm password')
+        self.assertContains(self.post(student_id='243014129', step='password', password='wrong'), 'Incorrect password.')
+        res = self.post(student_id='243014129', step='password', password='lentil-soup-42')
+        self.assertRedirects(res, reverse('web:student-menu'))
+        self.assertEqual(int(self.client.session['_auth_user_id']), user.pk)
+
+    def test_cannot_reset_an_existing_password_by_replaying_the_first_step(self):
+        set_up_student_account(EnrolledStudent.objects.get(), 'lentil-soup-42')
+        res = self.post(student_id='243014129', step='set_password', password='hijack-pass-99', password_confirm='hijack-pass-99')
+        self.assertContains(res, 'Welcome back')
+        self.assertTrue(User.objects.get().check_password('lentil-soup-42'))
+
+    def test_next_is_followed(self):
+        set_up_student_account(EnrolledStudent.objects.get(), 'lentil-soup-42')
+        res = self.post(student_id='243014129', step='password', password='lentil-soup-42', next='/web/student/reservations/')
+        self.assertRedirects(res, '/web/student/reservations/')
+
+    def test_logout_returns_students_to_student_sign_in(self):
+        user = set_up_student_account(EnrolledStudent.objects.get(), 'lentil-soup-42')
+        self.client.force_login(user, backend='users.backends.StudentIdBackend')
+        self.assertRedirects(self.client.post(reverse('web:logout')), self.url)
+
+    def test_admin_email_login_is_unchanged(self):
+        User.objects.create_user('admin@ulab.edu.bd', 'admin-pass-42', full_name='Admin', role='admin')
+        res = self.client.post(reverse('web:login'), {'email': 'admin@ulab.edu.bd', 'password': 'admin-pass-42'}, follow=True)
+        self.assertRedirects(res, reverse('web:admin-home'))
+        # Student IDs don't work on the staff (email) form.
+        self.client.logout()
+        set_up_student_account(EnrolledStudent.objects.get(), 'lentil-soup-42')
+        res = self.client.post(reverse('web:login'), {'email': '243014129', 'password': 'lentil-soup-42'})
+        self.assertFalse(res.wsgi_request.user.is_authenticated)
+
+
+@mock.patch('menu.calendar.today', return_value=WEDNESDAY)
+class StudentPortalTests(TestCase):
+    def setUp(self):
+        user = User.objects.create_user('s@ulab.edu.bd', 'pw-lentil-42', full_name='Rafi Ahmed', role='student')
+        self.student = StudentProfile.objects.create(user=user, student_id='S-1', phone='01700000000')
+        self.client.force_login(user)
+        biryani = MenuItem.objects.create(name='Chicken Biryani', price=Decimal('150'), category='lunch')
+        paratha = MenuItem.objects.create(name='Paratha with Dal', price=Decimal('40'), category='breakfast')
+        self.lunch = DailyMenu.objects.create(date=TOMORROW, meal_type='lunch', is_published=True)
+        self.entry = DailyMenuItem.objects.create(daily_menu=self.lunch, menu_item=biryani, available_quantity=10)
+        draft = DailyMenu.objects.create(date=TOMORROW, meal_type='breakfast', is_published=False)
+        DailyMenuItem.objects.create(daily_menu=draft, menu_item=paratha, available_quantity=10)
+
+
+    def test_menu_shows_published_meals_only(self, _):
+        res = self.client.get(reverse('web:student-menu'))
+        self.assertContains(res, 'Chicken Biryani')
+        self.assertNotContains(res, 'Paratha with Dal')  # breakfast is still a draft
+        self.assertContains(res, 'not published')
+        self.assertContains(res, '10 plates left')
+
+    def test_admin_cannot_open_student_portal(self, _):
+        admin = User.objects.create_user('a@ulab.edu.bd', 'x', full_name='A', role='admin')
+        self.client.force_login(admin)
+        self.assertRedirects(self.client.get(reverse('web:student-menu')), reverse('web:home'), target_status_code=302)
+
+    def test_reserve(self, _):
+        res = self.client.post(reverse('web:reserve'), {
+            'daily_menu_item': self.entry.id, 'quantity': '2', 'donation_amount': '', 'date': TOMORROW.isoformat(), 'meal': 'lunch',
+        })
+        self.assertRedirects(res, f"{reverse('web:student-menu')}?date=2026-11-19&meal=lunch", fetch_redirect_response=False)
+        r = Reservation.objects.get()
+        self.assertEqual((r.student, r.quantity, r.status), (self.student, 2, 'pending'))
+        page = self.client.get(res.url)
+        self.assertContains(page, 'Reserved 2 × Chicken Biryani for lunch on Thursday, 19 November.')
+        self.assertContains(page, '8 plates left')
+
+    def test_reserve_errors_reopen_dialog(self, _):
+        res = self.client.post(reverse('web:reserve'), {
+            'daily_menu_item': self.entry.id, 'quantity': '11', 'date': TOMORROW.isoformat(), 'meal': 'lunch',
+        })
+        self.assertContains(res, 'data-auto-open', status_code=400)
+        self.assertContains(res, 'up to 5 plates', status_code=400)
+        DailyMenuItem.objects.filter(pk=self.entry.pk).update(available_quantity=1)
+        res = self.client.post(reverse('web:reserve'), {
+            'daily_menu_item': self.entry.id, 'quantity': '2', 'date': TOMORROW.isoformat(), 'meal': 'lunch',
+        })
+        self.assertContains(res, 'Only 1 plates of Chicken Biryani are left.', status_code=400)
+        self.assertFalse(Reservation.objects.exists())
+
+    def test_reservations_page_and_cancel(self, _):
+        self.client.post(reverse('web:reserve'), {'daily_menu_item': self.entry.id, 'quantity': '1'})
+        r = Reservation.objects.get()
+        page = self.client.get(reverse('web:student-reservations'))
+        self.assertContains(page, '1 × Chicken Biryani')
+        self.assertContains(page, 'Waiting for payment')
+        res = self.client.post(reverse('web:cancel-reservation', args=[r.id]), follow=True)
+        self.assertContains(res, 'Cancelled Chicken Biryani on Thursday, 19 November.')
+        self.assertContains(res, 'Past and cancelled')
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.available_quantity, 10)
+
+
+class SimpleStudentPasswordTests(TestCase):
+    def test_any_matching_password_is_accepted(self):
+        EnrolledStudent.objects.create(student_id='243014129', full_name='Muhammad Musa Kazem')
+        for i, password in enumerate(['1234', '12345678', 'musa', 'a']):
+            if i:
+                User.objects.all().delete()
+                StudentProfile.objects.all().delete()
+                self.client.logout()
+            res = self.client.post(reverse('web:student-login'), {
+                'student_id': '243014129', 'step': 'set_password', 'password': password, 'password_confirm': password,
+            })
+            self.assertRedirects(res, reverse('web:student-menu'), msg_prefix=password)
+            self.assertTrue(User.objects.get().check_password(password))

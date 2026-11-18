@@ -1,0 +1,36 @@
+{% extends "web/student_layout.html" %}
+{% load web_tags %}
+{% block title %}My reservations · DigiCafe{% endblock %}
+{% block content %}
+<div class="stack-4">
+  <div class="page-head">
+    <div>
+      <h1 class="text-2xl font-semibold">My reservations</h1>
+      <p class="muted text-sm">Meals you've reserved, soonest first.</p>
+    </div>
+    <a class="btn btn-primary" href="{% url 'web:student-menu' %}">{% icon "plus" %} Reserve a meal</a>
+  </div>
+
+  <section class="stack-3" aria-labelledby="upcoming-title">
+    <h2 id="upcoming-title" class="section-title">Upcoming</h2>
+    {% if upcoming %}
+      <ul class="reservation-list">
+        {% for row in upcoming %}{% include "web/partials/reservation_row.html" %}{% endfor %}
+      </ul>
+    {% else %}
+      <div class="empty-state">
+        <p class="muted text-sm">You have no upcoming meals. <a class="link" href="{% url 'web:student-menu' %}">Browse the menu</a> to reserve one.</p>
+      </div>
+    {% endif %}
+  </section>
+
+  {% if past %}
+    <section class="stack-3" aria-labelledby="past-title">
+      <h2 id="past-title" class="section-title">Past and cancelled</h2>
+      <ul class="reservation-list is-past">
+        {% for row in past %}{% include "web/partials/reservation_row.html" %}{% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+</div>
+{% endblock %}

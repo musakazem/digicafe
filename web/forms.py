@@ -1,8 +1,13 @@
+from decimal import Decimal
+
 from django import forms
 from django.contrib.auth import authenticate
+from django.core.exceptions import ValidationError as DjangoValidationError
 
 from menu.models import MealType, MenuCategory, MenuItem
 from menu.services import available_menu_items
+from reservations.services import MAX_PLATES_PER_RESERVATION
+from users.models import STUDENT_ID_FORMAT, EnrolledStudent, User
 
 INCORRECT_LOGIN = 'Incorrect email or password.'
 
@@ -69,3 +74,63 @@ class AddMenuItemForm(forms.Form):
             if not data.get('category'):
                 data['category'] = data.get('meal_type')
         return data
+
+
+class StudentIdForm(forms.Form):
+    """Step 1 of student sign-in: which student is this?"""
+
+    student_id = forms.CharField(max_length=20, error_messages={'required': 'Enter your student ID'})
+
+    def clean_student_id(self):
+        value = ''.join(self.cleaned_data['student_id'].split()).replace('-', '')
+        try:
+            STUDENT_ID_FORMAT(value)
+        except DjangoValidationError:
+            raise forms.ValidationError('Enter your 9-digit student ID, for example 243014129.')
+        self.roster_entry = EnrolledStudent.objects.filter(student_id=value).first()
+        if self.roster_entry is None:
+            raise forms.ValidationError(
+                f"We couldn't find student ID {value}. Check the number, or ask the cafeteria office."
+            )
+        return value
+
+
+class StudentPasswordForm(forms.Form):
+    """Step 2 for a student who has already set a password."""
+
+    password = forms.CharField(strip=False, error_messages={'required': 'Enter your password'})
+
+
+class SetPasswordForm(forms.Form):
+    """Step 2 the first time a student signs in: choose a password."""
+
+    password = forms.CharField(strip=False, error_messages={'required': 'Choose a password'})
+    password_confirm = forms.CharField(strip=False, error_messages={'required': 'Type the password again'})
+
+    def __init__(self, *args, roster_entry, **kwargs):
+        self.roster_entry = roster_entry
+        super().__init__(*args, **kwargs)
+
+    def clean(self):
+        # Kept simple on purpose: no length or strength rules, the two entries just have to match.
+        data = super().clean()
+        password, confirm = data.get('password'), data.get('password_confirm')
+        if password and confirm and password != confirm:
+            self.add_error('password_confirm', "The passwords don't match")
+        return data
+
+
+class ReserveForm(forms.Form):
+    """makeReservation(dailyMenuItemId, qty, donationAmt)."""
+
+    daily_menu_item = forms.IntegerField(widget=forms.HiddenInput)
+    quantity = forms.IntegerField(min_value=1, max_value=MAX_PLATES_PER_RESERVATION, initial=1, error_messages={
+        'required': 'Choose how many plates', 'invalid': 'Enter a whole number',
+        'min_value': 'Reserve at least 1 plate',
+        'max_value': f'You can reserve up to {MAX_PLATES_PER_RESERVATION} plates at a time',
+    })
+    donation_amount = forms.DecimalField(max_digits=10, decimal_places=2, min_value=0, required=False,
+                                         error_messages={'invalid': 'Enter an amount in taka', 'min_value': 'Enter an amount in taka'})
+
+    def clean_donation_amount(self):
+        return self.cleaned_data.get('donation_amount') or Decimal('0')

@@ -1,0 +1,91 @@
+{% extends "web/student_layout.html" %}
+{% load web_tags %}
+{% block title %}Menu · DigiCafe{% endblock %}
+{% block content %}
+<div class="stack-4">
+  <div class="page-head">
+    <div>
+      <h1 class="text-2xl font-semibold">Menu</h1>
+      <p class="muted text-sm">Pick a day and meal, then reserve your plates.</p>
+    </div>
+    {% if pending_count %}
+      <a class="btn btn-outline" href="{% url 'web:student-reservations' %}">
+        {{ pending_count }} reservation{{ pending_count|pluralize }} waiting for payment
+      </a>
+    {% endif %}
+  </div>
+
+  <p class="info-banner">
+    {% icon "calendar-clock" "icon icon-4 shrink-0" %}
+    <span>Online payment isn't available yet. Your reservations are saved and wait for payment,
+      and you can cancel them until the day of the meal.</span>
+  </p>
+
+  {% if not days %}
+    <div class="empty-state">
+      <h2 class="text-lg font-semibold">No menus yet</h2>
+      <p class="muted text-sm">The cafeteria hasn't published any upcoming menus. Check back later.</p>
+    </div>
+  {% else %}
+    {# Day chips and meal tabs are plain links, so the choice is in the URL and the back button works. #}
+    <nav class="day-chips" aria-label="Day">
+      {% for day in days %}
+        <a href="?date={{ day.date|date:'Y-m-d' }}" class="day-chip{% if day.selected %} selected{% endif %}"
+           {% if day.selected %}aria-current="date"{% endif %}>
+          <span class="day-chip-name">{% if day.is_today %}Today{% else %}{{ day.date|date:"D" }}{% endif %}</span>
+          <span class="day-chip-date">{{ day.date|date:"j M" }}</span>
+        </a>
+      {% endfor %}
+    </nav>
+
+    <div class="meal-tabs" role="tablist" aria-label="Meal">
+      {% for tab in meal_tabs %}
+        {% if tab.available %}
+          <a role="tab" href="?date={{ selected_date|date:'Y-m-d' }}&amp;meal={{ tab.value }}"
+             class="meal-tab{% if tab.selected %} selected{% endif %}" aria-selected="{% if tab.selected %}true{% else %}false{% endif %}">
+            {% icon tab.icon %} {{ tab.label }}
+          </a>
+        {% else %}
+          <span role="tab" class="meal-tab" aria-disabled="true" aria-selected="false">
+            {% icon tab.icon %} {{ tab.label }} <span class="text-xs">· not published</span>
+          </span>
+        {% endif %}
+      {% endfor %}
+    </div>
+
+    <h2 class="sr-only">{{ selected_meal_label }} on {{ selected_date_label }}</h2>
+    <ul class="dish-grid">
+      {% for dish in dishes %}
+        {% with entry=dish.entry %}
+        <li class="dish-card{% if dish.sold_out %} is-sold-out{% endif %}">
+          <div class="dish-card-body">
+            <div class="dish-card-top">
+              <h3 class="dish-card-name">{{ entry.menu_item.name }}</h3>
+              <span class="dish-card-price">
+                {% if entry.price_override is not None %}
+                  <s class="muted">{{ entry.menu_item.price|taka }}</s> <span class="price-override">{{ entry.price_override|taka }}</span>
+                {% else %}
+                  {{ entry.menu_item.price|taka }}
+                {% endif %}
+              </span>
+            </div>
+            {% if entry.menu_item.description %}<p class="muted text-sm">{{ entry.menu_item.description }}</p>{% endif %}
+          </div>
+          <div class="dish-card-foot">
+            {% if dish.sold_out %}
+              <span class="badge badge-muted">Sold out</span>
+            {% else %}
+              <span class="text-sm{% if entry.available_quantity <= 10 %} low-stock{% else %} muted{% endif %}">
+                {{ entry.available_quantity }} plate{{ entry.available_quantity|pluralize }} left
+              </span>
+              <button type="button" class="btn btn-primary" commandfor="reserve-{{ entry.id }}" command="show-modal">Reserve</button>
+            {% endif %}
+          </div>
+          {% if not dish.sold_out or dish.auto_open %}{% include "web/partials/reserve_dialog.html" %}{% endif %}
+        </li>
+        {% endwith %}
+      {% endfor %}
+    </ul>
+  {% endif %}
+</div>
+{% endblock %}
