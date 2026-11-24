@@ -30,7 +30,7 @@ def daily_menus_between(start: date, end: date):
 
 
 @transaction.atomic
-def create_menu_item(*, name, description, price, category, user=None) -> MenuItem:
+def create_menu_item(*, name, price, category, description='', user=None) -> MenuItem:
     name = name.strip()
     if MenuItem.objects.filter(name__iexact=name).exists():
         raise MenuError(f'"{name}" is already in the catalog. Pick it from the list instead.')

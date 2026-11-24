@@ -4,4 +4,7 @@
   {% url 'web:admin-home' as weekly_url %}
   <a href="{{ weekly_url }}" class="nav-link{% if request.path == weekly_url %} active{% endif %}"
      {% if request.path == weekly_url %}aria-current="page"{% endif %}>Weekly menu</a>
+  {% url 'web:admin-dishes' as dishes_url %}
+  <a href="{{ dishes_url }}" class="nav-link{% if request.path == dishes_url %} active{% endif %}"
+     {% if request.path == dishes_url %}aria-current="page"{% endif %}>Dishes</a>
 {% endblock %}

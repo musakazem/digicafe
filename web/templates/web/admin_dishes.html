@@ -1,0 +1,76 @@
+{% extends "web/admin_layout.html" %}
+{% load web_tags %}
+{% block title %}Dishes · DigiCafe Admin{% endblock %}
+{% block content %}
+<div class="stack-4">
+  <div class="page-head">
+    <div>
+      <h1 class="text-2xl font-semibold">Dishes</h1>
+      <p class="muted text-sm">Add new dishes to the catalog. You can then put them on any day's menu from the weekly menu.</p>
+    </div>
+  </div>
+
+  <div class="dishes-layout">
+    <section class="card dish-form-card" aria-labelledby="add-dish-title">
+      <div class="card-header">
+        <h2 id="add-dish-title" class="card-title text-lg">Add a dish</h2>
+        <p class="card-description">The meal it's served at, and its usual price. You can still change the price for a single day when you add it to a menu.</p>
+      </div>
+      <div class="card-content">
+        <form method="post" action="{% url 'web:admin-dishes' %}" class="field-group" data-pending-form novalidate>
+          {% csrf_token %}
+          {% include "web/partials/text_field.html" with field=form.name label="Dish name" placeholder="e.g. Beef Kala Bhuna" autocomplete="off" %}
+          <fieldset class="field"{% if form.category.errors %} data-invalid{% endif %}>
+            <legend class="field-label">Meal</legend>
+            <div class="segmented">
+              {% for value, label in form.category.field.choices %}
+                <label class="segmented-option">
+                  <input type="radio" name="{{ form.category.html_name }}" value="{{ value }}"{% if form.category.value == value %} checked{% endif %}>
+                  {% if value == 'breakfast' %}{% icon "sunrise" %}{% else %}{% icon "sun" %}{% endif %} {{ label }}
+                </label>
+              {% endfor %}
+            </div>
+            {% if form.category.errors %}<p class="field-error">{{ form.category.errors.0 }}</p>{% endif %}
+          </fieldset>
+          {% include "web/partials/text_field.html" with field=form.price label="Price (৳)" inputmode="decimal" placeholder="e.g. 150" autocomplete="off" %}
+          <button type="submit" class="btn btn-primary btn-xl" data-pending-label="Adding…">{% icon "plus" %} Add dish</button>
+        </form>
+      </div>
+    </section>
+
+    {% comment %}
+      The Breakfast / Lunch tabs are radio buttons: CSS (:has) hides the other meal's rows, so
+      switching is instant and needs no JavaScript.
+    {% endcomment %}
+    <section class="catalog" aria-labelledby="catalog-title">
+      <div class="catalog-head">
+        <h2 id="catalog-title" class="section-title">Available dishes</h2>
+        <div class="catalog-filter" role="radiogroup" aria-label="Show dishes for">
+          {% for f in filters %}
+            <label class="catalog-filter-tab">
+              <input type="radio" name="dish-filter" value="{{ f.value }}"{% if f.active %} checked{% endif %}>
+              {{ f.label }} <span class="catalog-filter-count">{{ f.count }}</span>
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+      {% if dishes %}
+        <ul class="catalog-list" tabindex="0" aria-label="Available dishes">
+          {% for dish in dishes %}
+            <li class="catalog-row{% if dish.id|stringformat:'s' == just_added %} is-new{% endif %}" data-category="{{ dish.category }}">
+              <span class="catalog-name">{{ dish.name }}</span>
+              {% if dish.id|stringformat:'s' == just_added %}<span class="badge badge-parrot-soft">New</span>{% endif %}
+              <span class="catalog-price">{{ dish.price|taka }}</span>
+            </li>
+          {% endfor %}
+          {% for f in filters %}{% if not f.count %}
+            <li class="catalog-empty" data-empty-for="{{ f.value }}">No {{ f.label|lower }} dishes in the catalog yet.</li>
+          {% endif %}{% endfor %}
+        </ul>
+      {% else %}
+        <div class="empty-state"><p class="muted text-sm">No dishes yet. Add the first one with the form.</p></div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

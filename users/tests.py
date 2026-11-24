@@ -128,13 +128,14 @@ class StudentRosterTests(APITestCase):
         from .roster import DEMO_STUDENTS, seed_students
         from .services import set_up_student_account
 
-        self.assertEqual(seed_students(), (20, 0))
-        self.assertEqual(EnrolledStudent.objects.count(), 20)
-        self.assertEqual(len({sid for sid, _ in DEMO_STUDENTS}), 20)
+        total = len(DEMO_STUDENTS)
+        self.assertEqual(seed_students(), (total, 0))
+        self.assertEqual(EnrolledStudent.objects.count(), total)
+        self.assertEqual(len({sid for sid, _ in DEMO_STUDENTS}), total)  # no duplicate IDs
         entry = EnrolledStudent.objects.get(student_id='243014007')
         self.assertEqual((entry.enrolment_year, entry.enrolment_semester), (2024, 3))
         set_up_student_account(entry, 'lentil-soup-42')
-        self.assertEqual(seed_students(), (0, 20))
+        self.assertEqual(seed_students(), (0, total))
         self.assertTrue(StudentProfile.objects.filter(student_id='243014007').exists())
 
     def test_student_id_format(self):

@@ -89,6 +89,12 @@ Then open http://localhost:8000/web/:
   `digicafe-admin`, and land on weekly menu planning (`/web/admin/`). Run `create_dev_admin`
   again to reset that password; it refuses to run when `DJANGO_DEBUG` is off.
 
+Admins add new dishes to the catalog on the **Dishes** page (`/web/admin/dishes/`): a name,
+whether it's a Breakfast or Lunch dish, and its price. The page also lists the available
+dishes, with Breakfast and Lunch tabs. On the weekly menu, the **Add**
+button puts a catalog dish on a day's breakfast or lunch with its number of plates and, if
+needed, a different price for that day.
+
 ### Student accounts
 
 There is no sign-up. The university's students are loaded in advance into the

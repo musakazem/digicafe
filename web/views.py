@@ -17,18 +17,19 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from menu import calendar
-from menu.models import MealType
+from menu.models import MealType, MenuCategory
 from menu.services import (
     MenuError,
     add_daily_menu_item,
     available_menu_items,
+    create_menu_item,
     daily_menus_between,
     publish_daily_menu,
     remove_daily_menu_item,
 )
 from users.models import User
 
-from .forms import AddMenuItemForm, LoginForm
+from .forms import AddMenuItemForm, DishForm, LoginForm
 from .theme import COOKIE_MAX_AGE, THEME_COOKIE, THEMES
 
 
@@ -156,8 +157,7 @@ def _week_context(week_offset: int, failed_form: AddMenuItemForm | None = None) 
             if editable:
                 taken = {entry.menu_item_id for entry in items}
                 form = failed_form if failed_form and failed_form.prefix == cell_id else AddMenuItemForm(
-                    prefix=cell_id,
-                    initial={'date': day, 'meal_type': meal_type, 'mode': 'existing', 'category': meal_type},
+                    prefix=cell_id, initial={'date': day, 'meal_type': meal_type},
                 )
                 options = [{'item': item, 'taken': item.id in taken} for item in catalog]
                 cell.update({
@@ -165,6 +165,7 @@ def _week_context(week_offset: int, failed_form: AddMenuItemForm | None = None) 
                     'auto_open': form is failed_form,
                     'suggested': [o for o in options if o['item'].category == meal_type],
                     'others': [o for o in options if o['item'].category != meal_type],
+                    'others_label': next(label for value, label in MenuCategory.choices if value != meal_type),
                 })
             meals.append(cell)
 
@@ -218,13 +219,7 @@ def add_item(request):
                 meal_type=data['meal_type'],
                 available_quantity=data['quantity'],
                 price_override=data['price_override'],
-                menu_item=data['menu_item'] if data['mode'] == 'existing' else None,
-                new_menu_item={
-                    'name': data['name'],
-                    'description': data['description'],
-                    'price': data['price'],
-                    'category': data['category'],
-                } if data['mode'] == 'new' else None,
+                menu_item=data['menu_item'],
                 user=request.user,
             )
         except MenuError as exc:
@@ -236,6 +231,42 @@ def add_item(request):
 
     # Re-render the whole week with this cell's dialog open and showing the errors.
     return render(request, 'web/admin_home.html', _week_context(week, failed_form=form), status=400)
+
+
+@require_http_methods(['GET', 'POST'])
+@admin_required
+def admin_dishes(request):
+    """Add new dishes to the catalog (name and price), next to the list of available dishes."""
+    form = DishForm(request.POST or None)
+    if request.method == 'POST':
+        if form.is_valid():
+            try:
+                dish = create_menu_item(
+                    name=form.cleaned_data['name'],
+                    category=form.cleaned_data['category'],
+                    price=form.cleaned_data['price'],
+                    user=request.user,
+                )
+            except MenuError as exc:  # e.g. someone added the same name a moment ago
+                form.add_error('name', str(exc))
+            else:
+                messages.success(request, f'Added {dish.name} to the catalog')
+                return redirect(f"{reverse('web:admin-dishes')}?added={dish.id}")
+    dishes = list(available_menu_items())
+    just_added = request.GET.get('added', '')
+    # Open on the tab of the dish just added, so it's in view; otherwise on Breakfast.
+    added_dish = next((d for d in dishes if str(d.id) == just_added), None)
+    active = added_dish.category if added_dish else MenuCategory.BREAKFAST
+    filters = [
+        {'value': value, 'label': label, 'count': sum(d.category == value for d in dishes), 'active': value == active}
+        for value, label in MenuCategory.choices
+    ]
+    return render(request, 'web/admin_dishes.html', {
+        'form': form,
+        'dishes': dishes,
+        'filters': filters,
+        'just_added': just_added,
+    }, status=400 if form.errors else 200)
 
 
 @require_POST

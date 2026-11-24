@@ -26,8 +26,8 @@ SEED_ITEMS = [
     ('Rice with Beef Bhuna', 'Plain rice, slow-cooked beef bhuna', 145, 'lunch'),
     ('Shorshe Ilish with Rice', 'Hilsa in mustard gravy, plain rice', 220, 'lunch'),
     ('Chicken Fried Rice', 'Fried rice with chicken and vegetables', 125, 'lunch'),
-    ('Singara', 'Potato-filled pastry', 10, 'snack'),
-    ('Milk Tea', 'Hot milk tea', 15, 'snack'),
+    ('Singara', 'Potato-filled pastry', 10, 'breakfast'),
+    ('Milk Tea', 'Hot milk tea', 15, 'breakfast'),
 ]
 
 BREAKFAST_ROTATION = [

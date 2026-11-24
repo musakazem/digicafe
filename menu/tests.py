@@ -40,7 +40,7 @@ class CalendarTests(TestCase):
 
 class ServiceTests(TestCase):
     def setUp(self):
-        self.dish = MenuItem.objects.create(name='Singara', price=Decimal('10'), category='snack')
+        self.dish = MenuItem.objects.create(name='Singara', price=Decimal('10'), category='breakfast')
         self.tomorrow = date(2026, 11, 19)
         patcher = frozen_today(WEDNESDAY)
         patcher.start()
@@ -65,12 +65,12 @@ class ServiceTests(TestCase):
             self.add(menu_item=self.dish)
 
     def test_add_new_dish_saves_it_to_catalog(self):
-        new = {'name': ' Fuchka ', 'description': '', 'price': Decimal('30'), 'category': 'snack'}
+        new = {'name': ' Fuchka ', 'description': '', 'price': Decimal('30'), 'category': 'lunch'}
         entry = self.add(new_menu_item=new)
         self.assertEqual(entry.menu_item.name, 'Fuchka')
 
     def test_new_dish_name_must_be_unique(self):
-        new = {'name': 'singara', 'description': '', 'price': Decimal('30'), 'category': 'snack'}
+        new = {'name': 'singara', 'description': '', 'price': Decimal('30'), 'category': 'lunch'}
         with self.assertRaisesMessage(MenuError, 'already in the catalog'):
             self.add(new_menu_item=new)
 
@@ -84,3 +84,22 @@ class ServiceTests(TestCase):
         menu = DailyMenu.objects.create(date=self.tomorrow + timedelta(days=4), meal_type='lunch')
         with self.assertRaisesMessage(MenuError, 'at least one item'):
             publish_daily_menu(menu.id)
+
+
+class CategoryMigrationTests(TestCase):
+    def test_snacks_and_uncategorised_become_breakfast(self):
+        from importlib import import_module
+
+        from django.apps import apps
+
+        migration = import_module('menu.migrations.0003_dishes_are_breakfast_or_lunch')
+        MenuItem.objects.bulk_create([
+            MenuItem(name='Milk Tea', price=Decimal('15'), category='snack'),
+            MenuItem(name='Fuchka', price=Decimal('30'), category=''),
+            MenuItem(name='Biryani', price=Decimal('150'), category='lunch'),
+        ])
+        migration.snacks_and_uncategorised_to_breakfast(apps, None)
+        self.assertEqual(
+            dict(MenuItem.objects.values_list('name', 'category')),
+            {'Milk Tea': 'breakfast', 'Fuchka': 'breakfast', 'Biryani': 'lunch'},
+        )

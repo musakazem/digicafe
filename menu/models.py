@@ -9,9 +9,10 @@ class MealType(models.TextChoices):
 
 
 class MenuCategory(models.TextChoices):
+    """Every dish is a breakfast dish or a lunch dish (the cafeteria's two meals)."""
+
     BREAKFAST = 'breakfast', 'Breakfast'
     LUNCH = 'lunch', 'Lunch'
-    SNACK = 'snack', 'Snack'
 
 
 class MenuItem(models.Model):

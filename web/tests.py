@@ -91,7 +91,7 @@ class WeeklyMenuTests(TestCase):
         self.assertContains(res, 'command="show-modal"', count=2)
 
     def test_add_existing_dish(self, _):
-        res = self.add(mode='existing', menu_item=self.biryani.id, quantity='40', price_override='')
+        res = self.add(menu_item=self.biryani.id, quantity='40', price_override='')
         self.assertRedirects(res, f"{reverse('web:admin-home')}?week=0", fetch_redirect_response=False)
         entry = DailyMenuItem.objects.get()
         self.assertEqual((entry.available_quantity, entry.price_override), (40, None))
@@ -99,27 +99,32 @@ class WeeklyMenuTests(TestCase):
         self.assertContains(page, 'Added to lunch on Thursday, 19 November')
         self.assertContains(page, 'Draft')
 
-    def test_add_new_dish(self, _):
-        self.add(mode='new', name='Beef Tehari', price='140', category='lunch', quantity='20', price_override='120')
+    def test_add_with_price_for_the_day(self, _):
+        self.add(menu_item=self.biryani.id, quantity='20', price_override='120')
         entry = DailyMenuItem.objects.get()
-        self.assertEqual(entry.menu_item.name, 'Beef Tehari')
-        self.assertEqual(entry.price_override, Decimal('120'))
+        self.assertEqual((entry.menu_item, entry.price_override), (self.biryani, Decimal('120')))
+
+    def test_dialog_has_no_new_dish_fields(self, _):
+        res = self.client.get(reverse('web:admin-home'))
+        self.assertNotContains(res, 'New item')
+        self.assertContains(res, 'Add it on the Dishes page')
+        self.assertContains(res, 'data-price="৳150"')
 
     def test_invalid_add_reopens_dialog_with_errors(self, _):
-        res = self.add(mode='new', name='', price='abc', quantity='0')
+        res = self.add(menu_item='', price_override='abc', quantity='0')
         self.assertEqual(res.status_code, 400)
         self.assertContains(res, 'data-auto-open', status_code=400)
-        for message in ['Enter a name', 'Enter a valid price', 'Must be at least 1']:
+        for message in ['Choose a dish', 'Enter a valid price', 'Must be at least 1']:
             self.assertContains(res, message, status_code=400)
         self.assertFalse(DailyMenuItem.objects.exists())
 
     def test_service_errors_show_in_dialog(self, _):
-        self.add(mode='existing', menu_item=self.biryani.id, quantity='40')
-        res = self.add(mode='existing', menu_item=self.biryani.id, quantity='40')
+        self.add(menu_item=self.biryani.id, quantity='40')
+        res = self.add(menu_item=self.biryani.id, quantity='40')
         self.assertContains(res, 'already added', status_code=400)  # option is now disabled
 
     def test_publish_and_remove(self, _):
-        self.add(mode='existing', menu_item=self.biryani.id, quantity='40')
+        self.add(menu_item=self.biryani.id, quantity='40')
         entry = DailyMenuItem.objects.get()
         menu = entry.daily_menu
 
@@ -133,7 +138,7 @@ class WeeklyMenuTests(TestCase):
         self.assertTrue(DailyMenuItem.objects.exists())
 
     def test_remove_draft_item(self, _):
-        self.add(mode='existing', menu_item=self.biryani.id, quantity='40')
+        self.add(menu_item=self.biryani.id, quantity='40')
         entry = DailyMenuItem.objects.get()
         self.client.post(reverse('web:remove-item', args=[entry.id]), {'week': '0'})
         self.assertFalse(DailyMenuItem.objects.exists())
@@ -331,3 +336,59 @@ class SimpleStudentPasswordTests(TestCase):
             })
             self.assertRedirects(res, reverse('web:student-menu'), msg_prefix=password)
             self.assertTrue(User.objects.get().check_password(password))
+
+
+class DishesPageTests(TestCase):
+    url = reverse('web:admin-dishes')
+
+    def setUp(self):
+        self.admin = User.objects.create_user('a@ulab.edu.bd', 'x', full_name='A', role='admin')
+        self.client.force_login(self.admin)
+        MenuItem.objects.create(name='Chicken Biryani', price=Decimal('150'), category='lunch')
+        MenuItem.objects.create(name='Paratha with Dal', price=Decimal('40'), category='breakfast')
+        MenuItem.objects.create(name='Old Dish', price=Decimal('10'), category='lunch', is_available=False)
+
+    def test_lists_available_dishes_with_breakfast_and_lunch_tabs(self):
+        res = self.client.get(self.url)
+        content = res.content.decode()
+        self.assertContains(res, 'Chicken Biryani')
+        self.assertContains(res, '৳150')
+        self.assertNotContains(res, 'Old Dish')
+        for label in ['Breakfast', 'Lunch']:
+            self.assertRegex(content, rf'{label} <span class="catalog-filter-count">1</span>')
+        self.assertNotIn('All <span', content)
+        self.assertRegex(content, r'value="breakfast" checked')  # opens on Breakfast
+
+    def test_add_dish(self):
+        res = self.client.post(self.url, {'name': '  Beef   Kala Bhuna ', 'category': 'lunch', 'price': '160'})
+        dish = MenuItem.objects.get(name='Beef Kala Bhuna')
+        self.assertRedirects(res, f'{self.url}?added={dish.id}', fetch_redirect_response=False)
+        self.assertEqual((dish.price, dish.category, dish.created_by), (Decimal('160'), 'lunch', self.admin))
+        page = self.client.get(res.url)
+        self.assertContains(page, 'Added Beef Kala Bhuna to the catalog')
+        self.assertContains(page, 'is-new')
+        self.assertRegex(page.content.decode(), r'name="dish-filter" value="lunch" checked')  # opens on its tab
+
+    def test_validation(self):
+        res = self.client.post(self.url, {'name': 'chicken biryani', 'category': 'lunch', 'price': '0'})
+        self.assertEqual(res.status_code, 400)
+        self.assertContains(res, 'already in the catalog', status_code=400)
+        self.assertContains(res, 'Enter a valid price', status_code=400)
+        res = self.client.post(self.url, {'name': '', 'price': ''})
+        for message in ['Enter the dish name', 'Choose breakfast or lunch', 'Enter a price']:
+            self.assertContains(res, message, status_code=400)
+        res = self.client.post(self.url, {'name': 'Milk Tea', 'category': 'snack', 'price': '15'})
+        self.assertContains(res, 'Choose breakfast or lunch', status_code=400)
+        self.assertEqual(MenuItem.objects.count(), 3)
+
+    def test_new_dish_appears_in_its_meal_in_add_dialog(self):
+        with mock.patch('menu.calendar.today', return_value=WEDNESDAY):
+            self.client.post(self.url, {'name': 'Beef Kala Bhuna', 'category': 'lunch', 'price': '160'})
+            res = self.client.get(reverse('web:admin-home'))
+        content = res.content.decode()
+        self.assertIn('<span class="opt-name">Beef Kala Bhuna</span>', content)
+        self.assertNotIn('Other dishes', content)  # groups are named after the meals
+
+    def test_admins_only(self):
+        self.client.logout()
+        self.assertEqual(self.client.get(self.url).status_code, 302)
