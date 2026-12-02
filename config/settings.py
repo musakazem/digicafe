@@ -51,6 +51,9 @@ INSTALLED_APPS = [
     'users',
     'menu',
     'reservations',
+    'payments',
+    'notifications',
+    'donations',
     'web',  # server-rendered (Django templates) frontend, mounted at /web/
 ]
 
@@ -78,6 +81,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'web.theme.theme',
+                'web.notification_tray.notification_tray',
             ],
         },
     },
@@ -143,6 +147,11 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
+# Uploaded files (dish photos). Served by runserver when DEBUG is on; in production, serve
+# MEDIA_ROOT from the web server or move it to object storage.
+MEDIA_URL = 'media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+
 
 # Session login for the template frontend (web/). The API keeps using JWTs.
 LOGIN_URL = 'web:login'
@@ -184,3 +193,17 @@ SIMPLE_JWT = {
 # CORS (frontend dev server origins, comma-separated)
 
 CORS_ALLOWED_ORIGINS = [o for o in os.getenv('CORS_ALLOWED_ORIGINS', '').split(',') if o]
+
+
+# bKash Tokenized Checkout (payments app, via pybkash). Sandbox credentials come from bKash's
+# developer portal; leave BKASH_SANDBOX=True until you have live merchant credentials.
+
+BKASH = {
+    'USERNAME': os.getenv('BKASH_USERNAME', ''),
+    'PASSWORD': os.getenv('BKASH_PASSWORD', ''),
+    'APP_KEY': os.getenv('BKASH_APP_KEY', ''),
+    'APP_SECRET': os.getenv('BKASH_APP_SECRET', ''),
+    'SANDBOX': os.getenv('BKASH_SANDBOX', 'True').lower() == 'true',
+    # Optional: share the grant token between worker processes.
+    'REDIS_URL': os.getenv('BKASH_REDIS_URL') or None,
+}

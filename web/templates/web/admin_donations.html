@@ -1,0 +1,149 @@
+{% extends "web/admin_layout.html" %}
+{% load web_tags %}
+{% block title %}Donations · DigiCafe Admin{% endblock %}
+{% block content %}
+<div class="stack-4">
+  <div class="page-head">
+    <div>
+      <h1 class="text-2xl font-semibold">Donation menu</h1>
+      <p class="muted text-sm">The dishes partner organizations can claim today and tomorrow. One list per day, for breakfast and lunch together.</p>
+    </div>
+  </div>
+
+  <p class="info-banner">
+    {% icon "heart" "icon icon-4 shrink-0" %}
+    <span>Add dishes to a day, then publish it to open it to partner organizations. Drafts stay hidden, and dishes can't be removed once a day is published. Organizations collect their plates with a pickup code on the <a class="link" href="{% url 'web:admin-pickup' %}">Pickup</a> page.</span>
+  </p>
+
+  <div class="donation-days">
+    {% for col in columns %}
+      <section class="card donation-day{% if col.is_draft %} is-draft{% endif %}{% if col.is_today %} is-today{% endif %}" aria-labelledby="{{ col.id }}-title">
+        <div class="card-header donation-day-head">
+          <div>
+            <h2 id="{{ col.id }}-title" class="card-title text-lg">{{ col.label }}</h2>
+            <p class="card-description">{{ col.date|date:"l j F" }}</p>
+          </div>
+          {% if col.is_published %}<span class="badge badge-parrot-soft">Published</span>
+          {% elif col.is_draft %}<span class="badge badge-marigold-solid">Draft</span>{% endif %}
+        </div>
+        <div class="card-content stack-3">
+          {% if col.is_closed %}
+            <p class="info-banner">{% icon "triangle-alert" "icon shrink-0" %}<span>The cafeteria is normally closed on {{ col.date|date:"l" }}s.</span></p>
+          {% endif %}
+          {% if col.items %}
+            <ul class="dish-list">
+              {% for entry in col.items %}
+                <li class="dish">
+                  <span class="dish-name">{{ entry.menu_item.name }}</span>
+                  <span class="dish-meta">
+                    {% if col.is_published %}{{ entry.claimed }} claimed · {{ entry.available_quantity }} left{% else %}{{ entry.available_quantity }}{% endif %} ·
+                    {% if entry.price_override is not None %}<span class="price-override">{{ entry.price_override|taka }}</span>{% else %}{{ entry.menu_item.price|taka }}{% endif %}
+                  </span>
+                  {% if col.can_remove %}
+                    <form method="post" action="{% url 'web:remove-donation-item' entry.id %}" class="contents">
+                      {% csrf_token %}
+                      <button type="submit" class="btn-remove" aria-label="Remove {{ entry.menu_item.name }}">{% icon "x" %}</button>
+                    </form>
+                  {% endif %}
+                </li>
+              {% endfor %}
+            </ul>
+            <p class="muted text-xs">{{ col.items|length|dishes }}{% if col.is_published %}: {{ col.claimed }} of {{ col.plates }} plates claimed by partner organizations{% else %}, {{ col.plates }} plate{{ col.plates|pluralize }} in all{% endif %}</p>
+          {% else %}
+            <p class="muted text-sm">No dishes yet.</p>
+          {% endif %}
+          <div class="meal-footer">
+            <div class="meal-actions">
+              <button type="button" class="btn btn-add" commandfor="add-{{ col.id }}" command="show-modal">{% icon "plus" %} Add dish</button>
+              {% if col.is_draft %}
+                <button type="button" class="btn btn-publish" commandfor="publish-{{ col.id }}" command="show-modal">Publish</button>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        {# --- Add dish dialog --- #}
+        {% with f=col.form dialog_id="add-"|add:col.id %}
+        <dialog id="{{ dialog_id }}" class="dialog dialog-wide" aria-labelledby="{{ dialog_id }}-title"{% if col.auto_open %} data-auto-open{% endif %}>
+          <form method="post" action="{% url 'web:add-donation-item' %}" class="dialog-body" data-pending-form>
+            {% csrf_token %}
+            <input type="hidden" name="cell" value="{{ col.id }}">
+            {{ f.date }}
+            <div class="dialog-header">
+              <h2 class="dialog-title dialog-title-lg" id="{{ dialog_id }}-title">Add to the donation menu</h2>
+              <p class="dialog-description">{{ col.label }}, {{ col.date|date:"l j F" }}</p>
+            </div>
+            <div class="field-group">
+              {% if f.non_field_errors %}<div class="alert alert-destructive" role="alert">{{ f.non_field_errors.0 }}</div>{% endif %}
+              <div class="field"{% if f.menu_item.errors %} data-invalid{% endif %}>
+                <label class="field-label field-label-lg" for="{{ f.menu_item.id_for_label }}">Dish</label>
+                <select class="input dish-select" id="{{ f.menu_item.id_for_label }}" name="{{ f.menu_item.html_name }}"
+                        data-dish-select required {% if f.menu_item.errors %}aria-invalid="true"{% endif %}>
+                  <option value="">Choose a dish</option>
+                  {% for group in col.groups %}
+                    {% if group.options %}
+                      <optgroup label="{{ group.label }}">
+                        {% for o in group.options %}{% include "web/partials/catalog_option.html" %}{% endfor %}
+                      </optgroup>
+                    {% endif %}
+                  {% endfor %}
+                </select>
+                {% if f.menu_item.errors %}<p class="field-error">{{ f.menu_item.errors.0 }}</p>{% endif %}
+                <p class="field-description">Not in the list? <a class="link" href="{% url 'web:admin-dishes' %}">Add it on the Dishes page</a>.</p>
+              </div>
+              <div class="grid-2">
+                <div class="field"{% if f.price_override.errors %} data-invalid{% endif %}>
+                  <label class="field-label" for="{{ f.price_override.id_for_label }}">Price per plate (৳) <span class="muted font-normal">(optional)</span></label>
+                  <input class="input input-lg" id="{{ f.price_override.id_for_label }}" name="{{ f.price_override.html_name }}" inputmode="decimal"
+                         placeholder="Dish's usual price" value="{{ f.price_override.value|default:'' }}" data-price-override
+                         {% if f.price_override.errors %}aria-invalid="true"{% endif %}>
+                  {% if f.price_override.errors %}<p class="field-error">{{ f.price_override.errors.0 }}</p>{% endif %}
+                </div>
+                <div class="field"{% if f.quantity.errors %} data-invalid{% endif %}>
+                  <label class="field-label" for="{{ f.quantity.id_for_label }}">Plates to donate</label>
+                  <input class="input input-lg" id="{{ f.quantity.id_for_label }}" name="{{ f.quantity.html_name }}" inputmode="numeric"
+                         placeholder="e.g. 20" value="{{ f.quantity.value|default:'' }}"
+                         {% if f.quantity.errors %}aria-invalid="true"{% endif %}>
+                  {% if f.quantity.errors %}<p class="field-error">{{ f.quantity.errors.0 }}</p>{% endif %}
+                </div>
+              </div>
+            </div>
+            <div class="dialog-footer">
+              <button type="button" class="btn btn-outline" commandfor="{{ dialog_id }}" command="close">Cancel</button>
+              <button type="submit" class="btn btn-primary" data-pending-label="Adding…">Add dish</button>
+            </div>
+          </form>
+        </dialog>
+        {% endwith %}
+
+        {# --- Publish confirmation --- #}
+        {% if col.is_draft %}
+          {% with dialog_id="publish-"|add:col.id %}
+          <dialog id="{{ dialog_id }}" class="dialog dialog-alert" role="alertdialog" aria-labelledby="{{ dialog_id }}-title" aria-describedby="{{ dialog_id }}-desc">
+            <div class="dialog-body">
+              <div class="dialog-header dialog-header-alert">
+                <span class="alert-media">{% icon "send" %}</span>
+                <h2 class="dialog-title" id="{{ dialog_id }}-title">Publish the donation menu for {{ col.date|date:"l, j F" }}?</h2>
+                <p class="dialog-description" id="{{ dialog_id }}-desc">
+                  Partner organizations will be able to claim these {{ col.items|length|dishes }}. You can still add dishes afterwards, but you won't be able to remove them.
+                </p>
+              </div>
+              <ul class="publish-list">
+                {% for entry in col.items %}
+                  <li><span class="dish-name">{{ entry.menu_item.name }}</span><span class="dish-meta">{{ entry.available_quantity }} · {{ entry.price|taka }}</span></li>
+                {% endfor %}
+              </ul>
+              <form method="post" action="{% url 'web:publish-donations' col.menu.id %}" class="dialog-footer" data-pending-form>
+                {% csrf_token %}
+                <button type="button" class="btn btn-outline" commandfor="{{ dialog_id }}" command="close" autofocus>Keep as draft</button>
+                <button type="submit" class="btn btn-publish-lg" data-pending-label="Publishing…">Publish</button>
+              </form>
+            </div>
+          </dialog>
+          {% endwith %}
+        {% endif %}
+      </section>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

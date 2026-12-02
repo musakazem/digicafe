@@ -7,7 +7,7 @@ from .models import AdminProfile, EnrolledStudent, StudentProfile, User
 SIGNUP = {
     'full_name': 'Nusrat Jahan',
     'email': 'Nusrat@ULAB.edu.bd',
-    'employee_id': 'EMP-1042',
+    'faculty_id': 'FAC-1042',
     'department': 'Cafeteria',
     'password': 'lentil-soup-42',
 }
@@ -30,7 +30,7 @@ class SignupTests(APITestCase):
 
         user = User.objects.get(email='nusrat@ulab.edu.bd')
         self.assertTrue(user.check_password('lentil-soup-42'))
-        self.assertEqual(user.admin_profile.employee_id, 'EMP-1042')
+        self.assertEqual(user.admin_profile.faculty_id, 'FAC-1042')
 
     def test_department_is_optional(self):
         data = {**SIGNUP}
@@ -40,15 +40,15 @@ class SignupTests(APITestCase):
 
     def test_rejects_duplicate_email_case_insensitively(self):
         self.client.post(self.url, SIGNUP, format='json')
-        res = self.client.post(self.url, {**SIGNUP, 'email': 'nusrat@ulab.edu.bd', 'employee_id': 'EMP-2'}, format='json')
+        res = self.client.post(self.url, {**SIGNUP, 'email': 'nusrat@ulab.edu.bd', 'faculty_id': 'FAC-2'}, format='json')
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('email', res.data)
 
-    def test_rejects_duplicate_employee_id(self):
+    def test_rejects_duplicate_faculty_id(self):
         self.client.post(self.url, SIGNUP, format='json')
         res = self.client.post(self.url, {**SIGNUP, 'email': 'other@ulab.edu.bd'}, format='json')
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn('employee_id', res.data)
+        self.assertIn('faculty_id', res.data)
 
     def test_rejects_weak_password(self):
         res = self.client.post(self.url, {**SIGNUP, 'password': '12345678'}, format='json')
@@ -59,7 +59,7 @@ class SignupTests(APITestCase):
     def test_requires_fields(self):
         res = self.client.post(self.url, {}, format='json')
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
-        for field in ['full_name', 'email', 'employee_id', 'password']:
+        for field in ['full_name', 'email', 'faculty_id', 'password']:
             self.assertIn(field, res.data)
 
 

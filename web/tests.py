@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from unittest import mock
 
@@ -60,10 +60,10 @@ class AccessTests(TestCase):
         res = self.client.get(reverse('web:home'), follow=True)
         self.assertContains(res, "Your student profile isn't set up", status_code=403)
 
-    def test_organization_sees_coming_soon(self):
+    def test_organization_goes_to_its_portal(self):
         org = User.objects.create_user('o@ngo.org', 'x', full_name='O', role='organization')
         self.client.force_login(org)
-        self.assertContains(self.client.get(reverse('web:home')), 'Coming soon')
+        self.assertRedirects(self.client.get(reverse('web:home')), reverse('web:org-menu'))
 
     def test_logout_requires_post(self):
         self.assertEqual(self.client.get(reverse('web:logout')).status_code, 405)
@@ -392,3 +392,541 @@ class DishesPageTests(TestCase):
     def test_admins_only(self):
         self.client.logout()
         self.assertEqual(self.client.get(self.url).status_code, 302)
+
+
+def image_upload(name='photo.png', fmt='PNG', size=(40, 30)):
+    from io import BytesIO
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from PIL import Image
+
+    buf = BytesIO()
+    Image.new('RGB', size, (200, 120, 40)).save(buf, fmt)
+    return SimpleUploadedFile(name, buf.getvalue(), content_type=f'image/{fmt.lower()}')
+
+
+class DishPhotoTests(TestCase):
+    url = reverse('web:admin-dishes')
+
+    def setUp(self):
+        import shutil
+        import tempfile
+
+        from django.test import override_settings
+
+        media = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, media, ignore_errors=True)
+        settings_patch = override_settings(MEDIA_ROOT=media)
+        settings_patch.enable()
+        self.addCleanup(settings_patch.disable)
+        self.admin = User.objects.create_user('a@ulab.edu.bd', 'x', full_name='A', role='admin')
+        self.client.force_login(self.admin)
+
+    def post(self, **extra):
+        return self.client.post(self.url, {'name': 'Beef Kala Bhuna', 'category': 'lunch', 'price': '160', **extra})
+
+    def test_form_shows_library_and_upload(self):
+        res = self.client.get(self.url)
+        self.assertContains(res, 'enctype="multipart/form-data"')
+        self.assertContains(res, '/static/menu/dishes/chicken-biryani.jpg')
+        self.assertContains(res, 'type="file"')
+        self.assertRegex(res.content.decode(), r'name="stock_photo" value="" checked')  # no photo by default
+
+    def test_no_photo(self):
+        self.post()
+        self.assertFalse(MenuItem.objects.get().image)
+
+    def test_pick_from_library(self):
+        self.post(stock_photo='beef-tehari')
+        image = MenuItem.objects.get().image
+        self.assertRegex(image.name, r'^dishes/beef-kala-bhuna-[0-9a-f]{8}\.jpg$')
+        with image.open('rb') as fh:
+            self.assertEqual(fh.read(3), b'\xff\xd8\xff')  # a real JPEG copied from the library
+
+    def test_upload_wins_over_library(self):
+        self.post(stock_photo='beef-tehari', photo=image_upload())
+        dish = MenuItem.objects.get()
+        self.assertRegex(dish.image.name, r'^dishes/beef-kala-bhuna-[0-9a-f]{8}\.jpg$')
+        self.assertEqual((dish.image_credit, dish.image_source_url), ('', ''))  # uploads need no credit
+
+    def test_library_photo_records_its_credit(self):
+        self.post(stock_photo='beef-tehari')
+        dish = MenuItem.objects.get()
+        self.assertEqual(dish.image_credit, 'Photo: Miansari66, CC0, via Wikimedia Commons')
+        self.assertTrue(dish.image_source_url.startswith('https://commons.wikimedia.org/'))
+
+    def test_uploads_are_scaled_down_to_jpeg(self):
+        from PIL import Image
+
+        self.post(photo=image_upload('big.png', 'PNG', size=(3000, 1500)))
+        with MenuItem.objects.get().image.open('rb') as fh, Image.open(fh) as im:
+            self.assertEqual((im.format, im.size), ('JPEG', (1200, 600)))
+
+    def test_rejects_non_images_and_unknown_library_photos(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        res = self.post(photo=SimpleUploadedFile('menu.png', b'not an image', content_type='image/png'))
+        self.assertContains(res, 'Upload a JPEG, PNG or WebP image', status_code=400)
+        res = self.post(photo=image_upload('anim.gif', 'GIF'))
+        self.assertContains(res, 'Upload a JPEG, PNG or WebP image', status_code=400)
+        res = self.post(stock_photo='../../settings')
+        self.assertContains(res, 'Choose a photo from the library', status_code=400)
+        self.assertFalse(MenuItem.objects.exists())
+
+    def test_rejects_large_uploads(self):
+        with mock.patch('web.forms.MAX_PHOTO_BYTES', 10):
+            res = self.post(photo=image_upload())
+        self.assertContains(res, 'up to 5 MB', status_code=400)
+
+
+@mock.patch('menu.calendar.today', return_value=WEDNESDAY)
+class StudentMenuPhotoTests(TestCase):
+    def setUp(self):
+        import shutil
+        import tempfile
+
+        from django.test import override_settings
+
+        from menu.services import attach_stock_photo
+
+        media = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, media, ignore_errors=True)
+        patch = override_settings(MEDIA_ROOT=media)
+        patch.enable()
+        self.addCleanup(patch.disable)
+
+        user = User.objects.create_user('s@ulab.edu.bd', 'x', full_name='Rafi Ahmed', role='student')
+        StudentProfile.objects.create(user=user, student_id='S-1')
+        self.client.force_login(user)
+        lunch = DailyMenu.objects.create(date=TOMORROW, meal_type='lunch', is_published=True)
+        self.tehari = MenuItem.objects.create(name='Beef Tehari', price=Decimal('140'), category='lunch')
+        attach_stock_photo(self.tehari, 'beef-tehari')
+        plain = MenuItem.objects.create(name='Mystery Stew', price=Decimal('90'), category='lunch')
+        DailyMenuItem.objects.create(daily_menu=lunch, menu_item=self.tehari, available_quantity=10)
+        DailyMenuItem.objects.create(daily_menu=lunch, menu_item=plain, available_quantity=0)
+
+    def test_cards_show_photo_or_placeholder_and_credits_below(self, _):
+        res = self.client.get(reverse('web:student-menu'))
+        content = res.content.decode()
+        self.assertIn(f'<img src="{self.tehari.image.url}"', content)
+        self.assertNotContains(res, 'dish-card-credit')  # no caption on the photo itself
+        self.assertContains(res, 'Photo credits')  # credits are listed once, under the dishes
+        self.assertContains(res, 'Beef Tehari: <a class="link" href="' + self.tehari.image_source_url)
+        self.assertContains(res, 'Photo: Miansari66, CC0, via Wikimedia Commons')
+        self.assertContains(res, 'dish-card-placeholder', count=1)  # Mystery Stew has no photo
+        self.assertContains(res, 'dish-card-flag">Sold out', count=1)
+
+
+@mock.patch('menu.calendar.today', return_value=WEDNESDAY)
+class StudentProfileTests(TestCase):
+    url = reverse('web:student-profile')
+
+    def setUp(self):
+        user = User.objects.create_user(None, 'x', full_name='Rafi Ahmed', role='student')
+        self.student = StudentProfile.objects.create(user=user, student_id='243014129', department='CSE', semester=3)
+        self.client.force_login(user)
+        self.biryani = MenuItem.objects.create(name='Chicken Biryani', price=Decimal('150'), category='lunch', calories=750)
+        self.paratha = MenuItem.objects.create(name='Paratha with Dal', price=Decimal('40'), category='breakfast', calories=450)
+
+    def book(self, item, day, meal, qty=1, status='paid'):
+        menu, _ = DailyMenu.objects.get_or_create(date=day, meal_type=meal, defaults={'is_published': True})
+        entry, _ = DailyMenuItem.objects.get_or_create(daily_menu=menu, menu_item=item, defaults={'available_quantity': 10})
+        return Reservation.objects.create(student=self.student, daily_menu_item=entry, quantity=qty,
+                                          total_amount=item.price * qty, status=status, reservation_date=day)
+
+    def test_shows_details_and_todays_intake(self, _):
+        self.book(self.paratha, WEDNESDAY, 'breakfast', qty=2)
+        self.book(self.biryani, WEDNESDAY, 'lunch')
+        self.book(self.biryani, WEDNESDAY, 'lunch', status='pending')  # not paid: not counted
+        res = self.client.get(self.url)
+        self.assertContains(res, '243014129')
+        self.assertContains(res, 'CSE')
+        self.assertContains(res, '<p class="stat-value">1,650 kcal</p>', html=False)
+        self.assertContains(res, '<li class="bar-col', count=7)  # the last 7 cafeteria days
+        self.assertContains(res, 'aria-current="page">Profile</a>')
+
+    def test_average_is_over_days_with_meals(self, _):
+        self.book(self.biryani, WEDNESDAY, 'lunch')
+        self.book(self.paratha, WEDNESDAY - timedelta(days=1), 'breakfast')
+        res = self.client.get(self.url)
+        self.assertContains(res, '<p class="stat-value">600 kcal</p>', html=False)
+        self.assertContains(res, 'On the 2 days you ate at the cafeteria')
+
+    def test_upcoming_paid_meals_are_listed_separately(self, _):
+        self.book(self.biryani, TOMORROW, 'lunch')
+        self.book(self.paratha, TOMORROW, 'breakfast', status='pending')
+        res = self.client.get(self.url)
+        self.assertContains(res, '<p class="stat-value">0 kcal</p>', html=False)  # today
+        self.assertContains(res, '<p class="stat-value">750 kcal</p>', html=False)  # coming up
+
+    def test_set_and_clear_daily_limit(self, _):
+        self.book(self.biryani, WEDNESDAY, 'lunch')
+        res = self.client.post(self.url, {'daily_calorie_limit': '2000'}, follow=True)
+        self.assertContains(res, 'Daily limit set to 2,000 kcal.')
+        self.assertContains(res, '1,250 kcal left before your 2,000 kcal limit')
+        self.assertContains(res, 'Limit 2,000 kcal')
+        res = self.client.post(self.url, {'daily_calorie_limit': ''}, follow=True)
+        self.assertContains(res, 'Daily limit removed.')
+        self.student.refresh_from_db()
+        self.assertIsNone(self.student.daily_calorie_limit)
+
+    def test_over_limit_and_validation(self, _):
+        self.student.daily_calorie_limit = 800
+        self.student.save()
+        self.book(self.biryani, WEDNESDAY, 'lunch', qty=2)
+        res = self.client.get(self.url)
+        self.assertContains(res, '700 kcal over your 800 kcal limit')
+        self.assertContains(res, 'meter is-over')
+        res = self.client.post(self.url, {'daily_calorie_limit': '100'})
+        self.assertContains(res, 'Enter at least 800 kcal', status_code=400)
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.daily_calorie_limit, 800)
+
+    def test_menu_cards_and_reserve_dialog_show_calories(self, _):
+        menu = DailyMenu.objects.create(date=TOMORROW, meal_type='lunch', is_published=True)
+        DailyMenuItem.objects.create(daily_menu=menu, menu_item=self.biryani, available_quantity=10)
+        res = self.client.get(reverse('web:student-menu'))
+        self.assertContains(res, 'dish-card-kcal')
+        self.assertContains(res, '৳150 a plate · ~750 kcal')
+
+
+class DishCaloriesAdminTests(TestCase):
+    url = reverse('web:admin-dishes')
+
+    def setUp(self):
+        self.client.force_login(User.objects.create_user('a@ulab.edu.bd', 'x', full_name='A', role='admin'))
+
+    def test_add_dish_with_and_without_calories(self):
+        self.client.post(self.url, {'name': 'Beef Kala Bhuna', 'category': 'lunch', 'price': '160', 'calories': '820'})
+        self.client.post(self.url, {'name': 'Dim Bhuna', 'category': 'lunch', 'price': '60', 'calories': ''})
+        self.assertEqual(MenuItem.objects.get(name='Beef Kala Bhuna').calories, 820)
+        self.assertIsNone(MenuItem.objects.get(name='Dim Bhuna').calories)
+        self.assertContains(self.client.get(self.url), '<span class="catalog-kcal">820 kcal</span>')
+
+    def test_rejects_bad_calories(self):
+        res = self.client.post(self.url, {'name': 'Dim Bhuna', 'category': 'lunch', 'price': '60', 'calories': '-5'})
+        self.assertContains(res, 'Enter a whole number of kcal', status_code=400)
+        self.assertFalse(MenuItem.objects.exists())
+
+
+@mock.patch('menu.calendar.today', return_value=WEDNESDAY)
+class NotificationTrayTests(TestCase):
+    def setUp(self):
+        user = User.objects.create_user(None, 'x', full_name='Rafi Ahmed', role='student')
+        self.student = StudentProfile.objects.create(user=user, student_id='243014129', daily_calorie_limit=1000)
+        self.client.force_login(user)
+        self.biryani = MenuItem.objects.create(name='Chicken Biryani', price=Decimal('150'), category='lunch', calories=750)
+        self.paratha = MenuItem.objects.create(name='Paratha with Dal', price=Decimal('40'), category='breakfast', calories=450)
+
+    def book(self, item, day, meal, qty=1, status='paid'):
+        menu, _ = DailyMenu.objects.get_or_create(date=day, meal_type=meal, defaults={'is_published': True})
+        entry, _ = DailyMenuItem.objects.get_or_create(daily_menu=menu, menu_item=item, defaults={'available_quantity': 10})
+        return Reservation.objects.create(student=self.student, daily_menu_item=entry, quantity=qty,
+                                          total_amount=item.price * qty, status=status, reservation_date=day)
+
+    def tray(self):
+        return self.client.get(reverse('web:student-menu'))
+
+    def test_empty_tray(self, _):
+        res = self.tray()
+        self.assertContains(res, 'class="notif-tray"')
+        self.assertContains(res, 'aria-label="Notifications"')
+        self.assertContains(res, "You're all caught up")
+
+    def test_admins_have_no_tray(self, _):
+        self.client.force_login(User.objects.create_user('a@ulab.edu.bd', 'x', full_name='A', role='admin'))
+        self.assertNotContains(self.client.get(reverse('web:admin-dishes')), 'notif-tray')
+
+    def test_crossing_the_limit_notifies_once_per_day(self, _):
+        self.book(self.paratha, WEDNESDAY, 'breakfast')
+        self.assertContains(self.tray(), "You're all caught up")  # 450 of 1,000
+        self.book(self.biryani, WEDNESDAY, 'lunch')
+        res = self.tray()
+        self.assertContains(res, 'Notifications, 1 unread')
+        self.assertContains(res, 'Over your calorie limit today')
+        self.assertContains(res, 'Your paid meals today come to 1,200 kcal, 200 kcal more than your 1,000 kcal limit.')
+        self.tray()
+        self.assertEqual(self.student.user.notifications.count(), 1)
+
+    def test_pending_reservation_notifies_until_paid(self, _):
+        r = self.book(self.biryani, TOMORROW, 'lunch', qty=2, status='pending')
+        res = self.tray()
+        self.assertContains(res, 'Pay for Chicken Biryani')
+        self.assertContains(res, '2 plates for lunch tomorrow. ৳300 is waiting for payment with bKash.')
+        Reservation.objects.filter(pk=r.pk).update(status='paid')
+        res = self.tray()
+        self.assertNotContains(res, 'Pay for Chicken Biryani')
+        # Paying put 1,500 kcal on tomorrow, which is over the limit.
+        self.assertContains(res, 'Over your calorie limit tomorrow')
+
+    def test_raising_the_limit_clears_the_warning_but_past_days_stay(self, _):
+        from notifications.models import Notification
+
+        self.book(self.biryani, WEDNESDAY, 'lunch', qty=2)
+        self.tray()
+        Notification.objects.create(user=self.student.user, kind='calorie_limit', key='calorie_limit:2026-11-10',
+                                    title='Over your calorie limit on Tue 10 Nov')
+        self.student.daily_calorie_limit = 2000
+        self.student.save()
+        res = self.tray()
+        self.assertNotContains(res, 'Over your calorie limit today')
+        self.assertContains(res, 'Over your calorie limit on Tue 10 Nov')
+
+    def test_open_marks_read_and_goes_to_the_page(self, _):
+        self.book(self.biryani, TOMORROW, 'lunch', status='pending')
+        self.tray()
+        note = self.student.user.notifications.get()
+        res = self.client.post(reverse('web:open-notification', args=[note.id]), {'next': '/web/student/'})
+        self.assertRedirects(res, reverse('web:student-reservations'), fetch_redirect_response=False)
+        note.refresh_from_db()
+        self.assertTrue(note.is_read)
+        self.assertContains(self.tray(), 'aria-label="Notifications"')  # no unread count any more
+
+    def test_mark_all_read_and_other_users_notifications(self, _):
+        self.book(self.biryani, TOMORROW, 'lunch', status='pending')
+        self.book(self.paratha, TOMORROW, 'breakfast', status='pending')
+        self.tray()
+        res = self.client.post(reverse('web:read-all-notifications'), {'next': '/web/student/profile/'})
+        self.assertRedirects(res, '/web/student/profile/', fetch_redirect_response=False)
+        self.assertFalse(self.student.user.notifications.filter(read_at__isnull=True).exists())
+
+        other = User.objects.create_user(None, 'x', full_name='Other', role='student')
+        StudentProfile.objects.create(user=other, student_id='243014130')
+        self.client.force_login(other)
+        note = self.student.user.notifications.first()
+        res = self.client.post(reverse('web:open-notification', args=[note.id]))
+        self.assertRedirects(res, reverse('web:student-menu'), fetch_redirect_response=False)
+
+
+@mock.patch('menu.calendar.today', return_value=WEDNESDAY)
+class PastReservationsPaginationTests(TestCase):
+    url = reverse('web:student-reservations')
+
+    def setUp(self):
+        user = User.objects.create_user(None, 'x', full_name='Rafi Ahmed', role='student')
+        self.student = StudentProfile.objects.create(user=user, student_id='243014129')
+        self.client.force_login(user)
+        dish = MenuItem.objects.create(name='Chicken Biryani', price=Decimal('150'), category='lunch')
+        # 23 past meals (one a day, 1-23 days ago) and one upcoming one.
+        for days_ago in range(-1, 24):
+            if days_ago == 0:
+                continue
+            day = WEDNESDAY - timedelta(days=days_ago)
+            menu = DailyMenu.objects.create(date=day, meal_type='lunch', is_published=True)
+            entry = DailyMenuItem.objects.create(daily_menu=menu, menu_item=dish, available_quantity=10)
+            Reservation.objects.create(student=self.student, daily_menu_item=entry, total_amount=dish.price,
+                                       status='paid' if days_ago < 0 else 'completed', reservation_date=day)
+
+    def test_pages_of_ten_newest_first(self, _):
+        res = self.client.get(self.url)
+        self.assertEqual(len(res.context['upcoming']), 1)
+        self.assertEqual([row['r'].reservation_date for row in res.context['past']][:2],
+                         [WEDNESDAY - timedelta(days=1), WEDNESDAY - timedelta(days=2)])
+        self.assertEqual(len(res.context['past']), 10)
+        self.assertContains(res, '1–10 of 23')
+        self.assertContains(res, 'href="?page=2#past" rel="next"')
+
+        res = self.client.get(self.url, {'page': 3})
+        self.assertEqual(len(res.context['past']), 3)
+        self.assertContains(res, '21–23 of 23')
+        self.assertContains(res, 'href="?page=2#past" rel="prev"')
+        self.assertEqual(len(res.context['upcoming']), 1)  # upcoming isn't paginated
+
+    def test_bad_page_numbers_fall_back(self, _):
+        self.assertContains(self.client.get(self.url, {'page': 'abc'}), '1–10 of 23')
+        self.assertContains(self.client.get(self.url, {'page': 99}), '21–23 of 23')
+
+    def test_no_pager_when_one_page(self, _):
+        Reservation.objects.filter(reservation_date__lt=WEDNESDAY - timedelta(days=5)).delete()
+        self.assertNotContains(self.client.get(self.url), 'class="pagination"')
+
+
+@mock.patch('menu.calendar.today', return_value=WEDNESDAY)
+class AccountsPageTests(TestCase):
+    url = reverse('web:admin-accounts')
+
+    def setUp(self):
+        self.client.force_login(User.objects.create_user('a@ulab.edu.bd', 'x', full_name='A', role='admin'))
+        user = User.objects.create_user(None, 'x', full_name='Rafi Ahmed', role='student')
+        student = StudentProfile.objects.create(user=user, student_id='243014129')
+        dish = MenuItem.objects.create(name='Chicken Biryani', price=Decimal('150'), category='lunch')
+        menu = DailyMenu.objects.create(date=WEDNESDAY, meal_type='lunch', is_published=True)
+        entry = DailyMenuItem.objects.create(daily_menu=menu, menu_item=dish, available_quantity=10)
+        Reservation.objects.create(student=student, daily_menu_item=entry, quantity=2, total_amount=Decimal('300'),
+                                   status='paid', reservation_date=WEDNESDAY)
+
+    def test_shows_totals_chart_and_recent_orders(self, _):
+        res = self.client.get(self.url)
+        self.assertContains(res, 'aria-current="page"><span class="hide-mobile">Accounts</span>')
+        self.assertContains(res, '<p class="stat-value">৳300</p>', html=False)
+        self.assertContains(res, 'aria-current="page">30 days</a>')
+        self.assertContains(res, '<li class="bar-col', count=len(res.context['report'].days))
+        self.assertContains(res, 'Wednesday 18 November: ৳300 from 1 order')
+        self.assertContains(res, 'Chicken Biryani')
+        self.assertContains(res, 'Rafi Ahmed')
+
+    def test_period_choice(self, _):
+        self.assertEqual(self.client.get(self.url, {'days': 7}).context['period'], 7)
+        self.assertEqual(self.client.get(self.url, {'days': 12}).context['period'], 30)
+        self.assertEqual(self.client.get(self.url, {'days': 'x'}).context['period'], 30)
+
+    def test_admins_only(self, _):
+        user = User.objects.create_user(None, 'x', full_name='S', role='student')
+        StudentProfile.objects.create(user=user, student_id='243014130')
+        self.client.force_login(user)
+        self.assertRedirects(self.client.get(self.url), reverse('web:home'), target_status_code=302)
+
+
+@mock.patch('menu.calendar.today', return_value=WEDNESDAY)
+class PickupPageTests(TestCase):
+    url = reverse('web:admin-pickup')
+
+    def setUp(self):
+        from reservations.services import mark_paid
+
+        self.admin = User.objects.create_user('a@ulab.edu.bd', 'x', full_name='Nusrat', role='admin')
+        self.client.force_login(self.admin)
+        user = User.objects.create_user(None, 'x', full_name='Rafi Ahmed', role='student')
+        self.student = StudentProfile.objects.create(user=user, student_id='243014129')
+        dish = MenuItem.objects.create(name='Chicken Biryani', price=Decimal('150'), category='lunch')
+        menu = DailyMenu.objects.create(date=WEDNESDAY, meal_type='lunch', is_published=True)
+        entry = DailyMenuItem.objects.create(daily_menu=menu, menu_item=dish, available_quantity=10)
+        self.order = mark_paid(Reservation.objects.create(
+            student=self.student, daily_menu_item=entry, quantity=2, total_amount=Decimal('300'),
+            reservation_date=WEDNESDAY))
+
+    def test_student_sees_their_code(self, _):
+        self.client.force_login(self.student.user)
+        code = self.order.pickup_code
+        self.assertContains(self.client.get(reverse('web:student-reservations')), f'{code[:3]} {code[3:]}')
+
+    def test_find_then_mark_picked_up(self, _):
+        code = self.order.pickup_code
+        res = self.client.post(self.url, {'step': 'find', 'code': f'{code[:3]} {code[3:]}'})
+        self.assertContains(res, '2 × Chicken Biryani')
+        self.assertContains(res, 'Rafi Ahmed')
+        self.assertContains(res, 'Mark as picked up')
+        res = self.client.post(self.url, {'step': 'confirm', 'order': self.order.id, 'code': code}, follow=True)
+        self.assertContains(res, 'Picked up: 2 × Chicken Biryani for Rafi Ahmed.')
+        self.assertContains(res, '<strong class="tabular">1</strong> picked up', html=False)
+        self.order.refresh_from_db()
+        self.assertEqual((self.order.status, self.order.picked_up_by), ('completed', self.admin))
+        # The student now sees it as picked up, without the code.
+        self.client.force_login(self.student.user)
+        page = self.client.get(reverse('web:student-reservations'))
+        self.assertContains(page, 'Picked up')
+        self.assertNotContains(page, 'pickup-code-digits')
+
+    def test_errors(self, _):
+        res = self.client.post(self.url, {'step': 'find', 'code': '12'})
+        self.assertContains(res, 'Enter the 6-digit pickup code.', status_code=400)
+        wrong = '000000' if self.order.pickup_code != '000000' else '111111'
+        res = self.client.post(self.url, {'step': 'confirm', 'order': self.order.id, 'code': wrong})
+        self.assertContains(res, f'No paid order has pickup code {wrong}', status_code=400)
+        self.assertEqual(Reservation.objects.get(pk=self.order.pk).status, 'paid')
+
+    def test_admins_only(self, _):
+        self.client.force_login(self.student.user)
+        self.assertRedirects(self.client.get(self.url), reverse('web:home'), target_status_code=302)
+
+
+class AdminUsersPageTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user('boss@digicafe.test', 'pw', full_name='Boss', role='admin')
+        self.client.force_login(self.admin)
+        self.url = reverse('web:admin-users')
+
+    def test_lists_admins_and_organizations(self):
+        User.objects.create_user('o@ngo.org', 'x', full_name='Food Bank', role='organization')
+        response = self.client.get(self.url)
+        self.assertContains(response, 'Boss')
+        self.assertContains(response, 'Food Bank')
+
+    def test_add_admin_with_password(self):
+        response = self.client.post(self.url, {
+            'kind': 'admin', 'full_name': 'Nusrat  Jahan', 'email': 'Nusrat@Digicafe.test',
+            'password': 'long-enough', 'faculty_id': 'CAF-014', 'department': 'Cafeteria',
+        })
+        self.assertContains(response, 'Added Nusrat Jahan')
+        self.assertContains(response, 'The one you entered')
+        user = User.objects.get(email='nusrat@digicafe.test')
+        self.assertEqual(user.role, 'admin')
+        self.assertFalse(user.is_staff)  # web admin pages only, not the Django /admin/ site
+        self.assertEqual(user.admin_profile.faculty_id, 'CAF-014')
+        self.assertTrue(user.check_password('long-enough'))
+
+    def test_add_organization_with_generated_password(self):
+        response = self.client.post(self.url, {
+            'kind': 'organization', 'full_name': 'Dhaka Shelter', 'email': 'food@shelter.org', 'password': '',
+            'contact_person': 'Rahim', 'phone': '01711000000',
+        })
+        user = User.objects.get(email='food@shelter.org')
+        self.assertEqual(user.role, 'organization')
+        self.assertEqual(user.organization_profile.contact_person, 'Rahim')
+        password = response.context['created']['password']
+        self.assertTrue(password and user.check_password(password))
+        self.assertContains(response, password)
+        self.assertContains(response, 'shown only once')
+
+    def test_admin_needs_faculty_id_but_organization_does_not(self):
+        response = self.client.post(self.url, {'kind': 'admin', 'full_name': 'A', 'email': 'a@x.org', 'password': ''})
+        self.assertContains(response, 'Enter the faculty ID', status_code=400)
+        response = self.client.post(self.url, {'kind': 'organization', 'full_name': 'B', 'email': 'b@x.org', 'password': ''})
+        self.assertEqual(response.status_code, 200)
+
+    def test_duplicates_and_short_passwords_are_refused(self):
+        response = self.client.post(self.url, {'kind': 'organization', 'full_name': 'B', 'email': 'BOSS@digicafe.test',
+                                               'password': 'short'})
+        self.assertContains(response, 'already has an account', status_code=400)
+        self.assertContains(response, 'at least 8 characters', status_code=400)
+        self.assertEqual(User.objects.count(), 1)
+
+    def test_only_admins_can_add_users(self):
+        org = User.objects.create_user('o@ngo.org', 'x', full_name='O', role='organization')
+        self.client.force_login(org)
+        response = self.client.post(self.url, {'kind': 'admin', 'full_name': 'Sneaky', 'email': 's@x.org',
+                                               'password': 'long-enough', 'faculty_id': 'X1'})
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(User.objects.filter(email='s@x.org').exists())
+
+
+class EditDishCaloriesTests(TestCase):
+    def setUp(self):
+        admin = User.objects.create_user('boss@digicafe.test', 'pw', full_name='Boss', role='admin')
+        self.client.force_login(admin)
+        self.dish = MenuItem.objects.create(name='Khichuri', price=Decimal('60'), category='lunch', calories=500)
+
+    def url(self, pk=None):
+        return reverse('web:edit-dish-calories', args=[pk or self.dish.id])
+
+    def test_list_has_an_edit_button_per_dish(self):
+        response = self.client.get(reverse('web:admin-dishes'))
+        self.assertContains(response, 'Edit calories for Khichuri')
+        self.assertContains(response, self.url())
+
+    def test_change_calories(self):
+        response = self.client.post(self.url(), {'calories': '1,200'})
+        self.assertRedirects(response, f"{reverse('web:admin-dishes')}?edited={self.dish.id}")
+        self.dish.refresh_from_db()
+        self.assertEqual(self.dish.calories, 1200)
+
+    def test_empty_clears_the_figure(self):
+        self.client.post(self.url(), {'calories': ''})
+        self.dish.refresh_from_db()
+        self.assertIsNone(self.dish.calories)
+        self.assertContains(self.client.get(reverse('web:admin-dishes')), 'No kcal')
+
+    def test_bad_values_reopen_the_dialog(self):
+        for value, message in (('abc', 'whole number'), ('9000', 'between 0 and 5,000'), ('-5', 'between 0 and 5,000')):
+            response = self.client.post(self.url(), {'calories': value})
+            self.assertContains(response, message, status_code=400)
+            self.assertContains(response, 'data-auto-open', status_code=400)
+        self.dish.refresh_from_db()
+        self.assertEqual(self.dish.calories, 500)
+
+    def test_only_admins(self):
+        student = User.objects.create_user(None, 'pw', full_name='S', role='student')
+        self.client.force_login(student)
+        self.client.post(self.url(), {'calories': '1'})
+        self.dish.refresh_from_db()
+        self.assertEqual(self.dish.calories, 500)

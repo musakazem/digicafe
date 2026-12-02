@@ -1,0 +1,171 @@
+{% extends "web/student_layout.html" %}
+{% load web_tags %}
+{% block title %}Profile · DigiCafe{% endblock %}
+{% block content %}
+<div class="stack-4">
+  <div class="page-head">
+    <div>
+      <h1 class="text-2xl font-semibold">Profile</h1>
+      <p class="muted text-sm">Your details, and the calories in the cafeteria meals you've paid for.</p>
+    </div>
+  </div>
+
+  {# --- Headline numbers ---------------------------------------------------------------- #}
+  <section class="stat-grid" aria-label="Calorie intake">
+    <div class="card stat-tile">
+      <p class="stat-label">Today</p>
+      <p class="stat-value">{{ today_intake.total|kcal }}</p>
+      {% if limit %}
+        <div class="meter{% if over_limit > 0 %} is-over{% endif %}" role="meter" aria-label="Today against your daily limit"
+             aria-valuemin="0" aria-valuemax="{{ limit }}" aria-valuenow="{{ today_intake.total }}">
+          <span class="meter-fill" style="width: {{ today_pct }}%"></span>
+        </div>
+        {% if over_limit > 0 %}
+          <p class="stat-note over-limit">{% icon "triangle-alert" %} {{ over_limit|kcal }} over your {{ limit|kcal }} limit</p>
+        {% elif remaining == 0 %}
+          <p class="stat-note">Right at your {{ limit|kcal }} limit</p>
+        {% else %}
+          <p class="stat-note">{{ remaining|kcal }} left before your {{ limit|kcal }} limit</p>
+        {% endif %}
+      {% endif %}
+      <ul class="stat-split">
+        {% for meal in today_meals %}
+          <li>{% icon meal.icon %} {{ meal.label }} <span class="ml-auto tabular">{{ meal.kcal|kcal }}</span></li>
+        {% endfor %}
+      </ul>
+      {% if today_intake.unknown_plates %}
+        <p class="stat-note">Leaves out {{ today_intake.unknown_plates }} plate{{ today_intake.unknown_plates|pluralize }} with no calorie figure yet.</p>
+      {% endif %}
+    </div>
+
+    <div class="card stat-tile">
+      <p class="stat-label">Daily average</p>
+      {% if average is not None %}
+        <p class="stat-value">{{ average|kcal }}</p>
+        <p class="stat-note">On the {{ average_days }} day{{ average_days|pluralize }} you ate at the cafeteria in the last {{ average_window }} days.</p>
+      {% else %}
+        <p class="stat-value muted">–</p>
+        <p class="stat-note">No paid meals in the last {{ average_window }} days.</p>
+      {% endif %}
+    </div>
+
+    <div class="card stat-tile">
+      <p class="stat-label">Coming up</p>
+      {% if upcoming %}
+        <p class="stat-value">{{ upcoming_total|kcal }}</p>
+        <ul class="stat-split">
+          {% for day in upcoming %}
+            <li>{{ day.date|date:"D j M" }} <span class="ml-auto tabular">{{ day.total|kcal }}</span></li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="stat-value muted">–</p>
+        <p class="stat-note">Paid meals for the coming days show up here. Unpaid reservations don't count yet.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  {# --- Last 7 cafeteria days ------------------------------------------------------------ #}
+  <section class="card" aria-labelledby="week-title">
+    <div class="card-header">
+      <h2 id="week-title" class="card-title text-lg">Last {{ bars|length }} cafeteria days</h2>
+      <p class="card-description">kcal per day, breakfast and lunch together. Hover or tap a day for the split.</p>
+    </div>
+    <div class="card-content">
+      <div class="bar-chart{% if not week_has_meals %} is-empty{% endif %}">
+        <div class="bar-plot">
+          {% for line in gridlines %}
+            <div class="bar-grid" style="bottom: {{ line.pct }}%"><span>{{ line.label }}</span></div>
+          {% endfor %}
+          {% if limit_pct is not None %}
+            <div class="bar-ref" style="bottom: {{ limit_pct }}%"><span>Limit {{ limit|kcal }}</span></div>
+          {% endif %}
+          <ol class="bar-cols">
+            {% for bar in bars %}
+              <li class="bar-col{% if bar.is_today %} is-today{% endif %}{% if bar.over_limit %} is-over{% endif %}" tabindex="0"
+                  aria-label="{{ bar.day.date|date:'l j F' }}: {{ bar.day.total|kcal }}{% if bar.over_limit %}, over your limit{% endif %}">
+                <span class="bar-fill" style="height: {{ bar.pct }}%">
+                  {% if bar.is_today and bar.day.total %}<span class="bar-value">{{ bar.day.total|kcal }}</span>{% endif %}
+                  <span class="bar-tip" role="tooltip">
+                    <strong>{{ bar.day.date|date:"D j M" }} · {{ bar.day.total|kcal }}</strong>
+                    {% if bar.over_limit %}<span class="over-limit">{% icon "triangle-alert" %} Over your limit</span>{% endif %}
+                    {% for meal in bar.meals %}<span class="bar-tip-row">{{ meal.label }} <span>{{ meal.kcal|kcal }}</span></span>{% endfor %}
+                  </span>
+                </span>
+              </li>
+            {% endfor %}
+          </ol>
+          {% if not week_has_meals %}<p class="bar-empty muted text-sm">No paid meals on these days.</p>{% endif %}
+        </div>
+        <ol class="bar-axis" aria-hidden="true">
+          {% for bar in bars %}
+            <li{% if bar.is_today %} class="is-today"{% endif %}>
+              {# Phones have about 2.5rem per day, so they get "Wed / 2" instead of "Today / 2 Dec". #}
+              <span>{% if bar.is_today %}<span class="hide-mobile">Today</span><span class="show-mobile">{{ bar.day.date|date:"D" }}</span>{% else %}{{ bar.day.date|date:"D" }}{% endif %}</span>
+              <span class="muted"><span class="hide-mobile">{{ bar.day.date|date:"j M" }}</span><span class="show-mobile">{{ bar.day.date|date:"j" }}</span></span>
+            </li>
+          {% endfor %}
+        </ol>
+      </div>
+      {% if week_unknown %}
+        <p class="muted text-xs chart-footnote">Leaves out {{ week_unknown }} plate{{ week_unknown|pluralize }} with no calorie figure yet.</p>
+      {% endif %}
+      <details class="chart-table">
+        <summary>Show as a table</summary>
+        <table class="table">
+          <thead>
+            <tr><th scope="col">Day</th>{% for meal in bars.0.meals %}<th scope="col" class="num">{{ meal.label }}</th>{% endfor %}<th scope="col" class="num">Total</th></tr>
+          </thead>
+          <tbody>
+            {% for bar in bars %}
+              <tr>
+                <th scope="row">{{ bar.day.date|date:"D j M" }}</th>
+                {% for meal in bar.meals %}<td class="num">{{ meal.kcal|kcal }}</td>{% endfor %}
+                <td class="num font-semibold">{% if bar.over_limit %}<span class="over-limit">{% icon "triangle-alert" %} </span>{% endif %}{{ bar.day.total|kcal }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </details>
+    </div>
+  </section>
+
+  <div class="profile-grid">
+    <section class="card" aria-labelledby="limit-title">
+      <div class="card-header">
+        <h2 id="limit-title" class="card-title text-lg">Daily calorie limit</h2>
+        <p class="card-description">Optional. When the meals you've paid for on a day add up to more than this, you'll get a
+          notification. Leave it empty to remove the limit.</p>
+      </div>
+      <div class="card-content">
+        <form method="post" action="{% url 'web:student-profile' %}" class="field-group" data-pending-form novalidate>
+          {% csrf_token %}
+          {% include "web/partials/text_field.html" with field=form.daily_calorie_limit label="Most kcal per day" inputmode="numeric" placeholder="e.g. 2000" autocomplete="off" %}
+          <div><button type="submit" class="btn btn-primary" data-pending-label="Saving…">Save limit</button></div>
+        </form>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="details-title">
+      <div class="card-header">
+        <h2 id="details-title" class="card-title text-lg">Your details</h2>
+        <p class="card-description">From the university's records. Ask the cafeteria office to correct anything.</p>
+      </div>
+      <div class="card-content">
+        <dl class="details-list">
+          <div><dt>Name</dt><dd>{{ student.user.full_name }}</dd></div>
+          <div><dt>Student ID</dt><dd class="tabular">{{ student.student_id }}</dd></div>
+          {% if student.department %}<div><dt>Department</dt><dd>{{ student.department }}</dd></div>{% endif %}
+          {% if student.semester %}<div><dt>Semester</dt><dd>{{ student.semester }}</dd></div>{% endif %}
+          {% if student.phone %}<div><dt>Phone</dt><dd class="tabular">{{ student.phone }}</dd></div>{% endif %}
+        </dl>
+      </div>
+    </section>
+  </div>
+
+  <p class="muted text-xs">
+    Calories are the cafeteria's estimates per plate, so treat them as a rough guide. They count every plate you
+    paid for or picked up, including extra plates in the same reservation, and nothing you ate elsewhere.
+  </p>
+</div>
+{% endblock %}

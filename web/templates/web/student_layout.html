@@ -3,9 +3,12 @@
 {% block nav %}
   {% url 'web:student-menu' as menu_url %}
   {% url 'web:student-reservations' as reservations_url %}
+  {% url 'web:student-profile' as profile_url %}
   <a href="{{ menu_url }}" class="nav-link{% if request.path == menu_url %} active{% endif %}"
      {% if request.path == menu_url %}aria-current="page"{% endif %}>Menu</a>
   <a href="{{ reservations_url }}" class="nav-link{% if request.path == reservations_url %} active{% endif %}"
      {% if request.path == reservations_url %}aria-current="page"{% endif %}>
     <span class="hide-mobile">My reservations</span><span class="show-mobile">Orders</span></a>
+  <a href="{{ profile_url }}" class="nav-link{% if request.path == profile_url %} active{% endif %}"
+     {% if request.path == profile_url %}aria-current="page"{% endif %}>Profile</a>
 {% endblock %}

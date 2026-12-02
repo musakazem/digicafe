@@ -1,0 +1,10 @@
+{% extends "web/app_layout.html" %}
+{% block role_badge %}<span class="badge badge-pink hide-mobile">Partner</span>{% endblock %}
+{% block nav %}
+  {% url 'web:org-menu' as menu_url %}
+  {% url 'web:org-claims' as claims_url %}
+  <a href="{{ menu_url }}" class="nav-link{% if request.path == menu_url %} active{% endif %}"
+     {% if request.path == menu_url %}aria-current="page"{% endif %}><span class="hide-mobile">Donated meals</span><span class="show-mobile">Meals</span></a>
+  <a href="{{ claims_url }}" class="nav-link{% if request.path == claims_url %} active{% endif %}"
+     {% if request.path == claims_url %}aria-current="page"{% endif %}><span class="hide-mobile">My claims</span><span class="show-mobile">Claims</span></a>
+{% endblock %}

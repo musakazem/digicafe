@@ -1,13 +1,16 @@
 """Student portal: sign in by student ID, browse published menus, reserve meals, see and cancel reservations.
 
-Follows spec Use Case 1 (login, shared with admins) and Use Case 3 (browse menu & reserve).
-Payment (Use Case 4) comes later, so reservations stay "waiting for payment".
+Follows spec Use Case 1 (login, shared with admins), Use Case 3 (browse menu & reserve) and
+Use Case 4 (pay with bKash). The profile page shows the student's details and calorie intake.
 """
+from datetime import timedelta
 from functools import wraps
 
 from django.contrib import messages
 from django.contrib.auth import authenticate, login
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.db.models import Q
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.dateparse import parse_date
@@ -16,19 +19,23 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from menu import calendar
 from menu.models import MealType
+from notifications.services import mark_all_read, mark_read
+from payments.models import Payment
+from payments.services import PaymentError, complete_payment, start_payment
 from reservations.models import Reservation
 from reservations.services import (
     MAX_PLATES_PER_RESERVATION,
     ReservationError,
     bookable_menus,
+    calorie_intake,
     cancel_reservation,
     make_reservation,
     reservations_for,
 )
 from users.models import StudentProfile, User
-from users.services import AccountAlreadySetUp, set_up_student_account
+from users.services import AccountAlreadySetUp, set_daily_calorie_limit, set_up_student_account
 
-from .forms import ReserveForm, SetPasswordForm, StudentIdForm, StudentPasswordForm
+from .forms import CalorieLimitForm, ReserveForm, SetPasswordForm, StudentIdForm, StudentPasswordForm
 
 MEAL_ICONS = {MealType.BREAKFAST: 'sunrise', MealType.LUNCH: 'sun'}
 
@@ -160,7 +167,9 @@ def _menu_context(request, failed_form: ReserveForm | None = None, failed_item_i
         ],
         'selected_meal': selected_meal,
         'selected_meal_label': MealType(selected_meal).label if selected_meal else '',
+        'selected_meal_icon': MEAL_ICONS[selected_meal] if selected_meal else '',
         'dishes': dishes,
+        'photo_credits': [d['entry'].menu_item for d in dishes if d['entry'].menu_item.image_credit],
         'max_plates': MAX_PLATES_PER_RESERVATION,
         'pending_count': Reservation.objects.filter(
             student=request.user.student_profile, status=Reservation.Status.PENDING, reservation_date__gte=today,
@@ -212,6 +221,9 @@ def reserve(request, student):
 
 # --- Reservations ------------------------------------------------------------------------
 
+#: Rows per page in "Past and cancelled" (newest first).
+PAST_RESERVATIONS_PER_PAGE = 10
+
 STATUS_BADGES = {
     Reservation.Status.PENDING: ('Waiting for payment', 'badge-marigold-solid'),
     Reservation.Status.PAID: ('Paid', 'badge-parrot-soft'),
@@ -225,10 +237,11 @@ STATUS_BADGES = {
 @student_required
 def student_reservations(request, student):
     today = calendar.today()
-    upcoming, past = [], []
-    for reservation in reservations_for(student):
+
+    def row(reservation):
         label, css = STATUS_BADGES[reservation.status]
-        row = {
+        can_act = reservation.status == Reservation.Status.PENDING and reservation.reservation_date >= today
+        return {
             'r': reservation,
             'dish': reservation.daily_menu_item.menu_item,
             'meal': reservation.daily_menu_item.daily_menu.get_meal_type_display(),
@@ -236,12 +249,20 @@ def student_reservations(request, student):
             'status_label': label,
             'status_class': css,
             'is_today': reservation.reservation_date == today,
-            'can_cancel': reservation.status == Reservation.Status.PENDING and reservation.reservation_date >= today,
+            'can_cancel': can_act,
+            'can_pay': can_act,
         }
-        is_active = reservation.status in (Reservation.Status.PENDING, Reservation.Status.PAID)
-        (upcoming if is_active and reservation.reservation_date >= today else past).append(row)
-    upcoming.reverse()  # soonest first
-    return render(request, 'web/student_reservations.html', {'upcoming': upcoming, 'past': past})
+
+    # Upcoming: still to be eaten (pending or paid, today or later). Everything else is past.
+    is_upcoming = Q(status__in=(Reservation.Status.PENDING, Reservation.Status.PAID), reservation_date__gte=today)
+    reservations = reservations_for(student)
+    upcoming = [row(r) for r in reservations.filter(is_upcoming).reverse()]  # soonest first
+    past_page = Paginator(reservations.exclude(is_upcoming), PAST_RESERVATIONS_PER_PAGE).get_page(request.GET.get('page'))
+    return render(request, 'web/student_reservations.html', {
+        'upcoming': upcoming,
+        'past': [row(r) for r in past_page],
+        'past_page': past_page,
+    })
 
 
 @require_POST
@@ -257,3 +278,153 @@ def cancel(request, student, pk):
             f'Cancelled {reservation.daily_menu_item.menu_item.name} on {_day_label(reservation.reservation_date)}.',
         )
     return redirect('web:student-reservations')
+
+
+# --- Payment (bKash) -----------------------------------------------------------------------
+
+
+@require_POST
+@student_required
+def pay(request, student, pk):
+    """Start a bKash payment and send the student to bKash's checkout page."""
+    callback_url = request.build_absolute_uri(reverse('web:bkash-callback'))
+    try:
+        _payment, session = start_payment(student=student, reservation_id=pk, callback_url=callback_url)
+    except PaymentError as exc:
+        messages.error(request, str(exc))
+        return redirect('web:student-reservations')
+    return redirect(session.redirect_url)
+
+
+@require_GET
+@student_required
+def bkash_callback(request, student):
+    """bKash sends the student back here with ?paymentID=...&status=success|failure|cancel."""
+    payment_id = request.GET.get('paymentID', '')
+    callback_status = request.GET.get('status', '')
+    if not payment_id:
+        messages.error(request, 'bKash did not say which payment this was.')
+        return redirect('web:student-reservations')
+    try:
+        payment = complete_payment(student=student, payment_id=payment_id, callback_status=callback_status)
+    except PaymentError as exc:
+        messages.error(request, str(exc))
+        return redirect('web:student-reservations')
+
+    if payment.status == Payment.Status.COMPLETED:
+        code = Reservation.objects.filter(pk=payment.reservation_id).values_list('pickup_code', flat=True).first()
+        pickup = f' Your pickup code is {code[:3]} {code[3:]}: show it at the counter.' if code else ''
+        messages.success(
+            request,
+            f'Paid {payment.amount} BDT with bKash. Transaction ID: {payment.trx_id or "pending"}.{pickup}',
+        )
+    elif payment.status == Payment.Status.CANCELLED:
+        messages.info(request, 'Payment cancelled. Your reservation is still waiting for payment.')
+    else:
+        messages.error(request, 'The bKash payment did not go through. No money was taken; please try again.')
+    return redirect('web:student-reservations')
+
+
+# --- Profile and calorie intake --------------------------------------------------------------
+
+#: Bars in the intake chart: the most recent cafeteria (working) days, ending today.
+CHART_DAYS = 7
+#: The average is taken over the days in this window on which the student had a paid meal.
+AVERAGE_WINDOW_DAYS = 30
+
+
+def _recent_working_days(count, until):
+    days, day = [], until
+    while len(days) < count:
+        if calendar.is_working_day(day):
+            days.append(day)
+        day -= timedelta(days=1)
+    return days[::-1]
+
+
+def _meals(day_intake):
+    return [
+        {'label': label, 'icon': MEAL_ICONS[value], 'kcal': day_intake.by_meal.get(value, 0)}
+        for value, label in MealType.choices
+    ]
+
+
+@require_http_methods(['GET', 'POST'])
+@student_required
+def student_profile(request, student):
+    form = CalorieLimitForm(request.POST or None,
+                            initial={'daily_calorie_limit': student.daily_calorie_limit})
+    if request.method == 'POST' and form.is_valid():
+        limit = form.cleaned_data['daily_calorie_limit']
+        set_daily_calorie_limit(student, limit)
+        messages.success(request, f'Daily limit set to {limit:,} kcal.' if limit else 'Daily limit removed.')
+        return redirect('web:student-profile')
+
+    today = calendar.today()
+    limit = student.daily_calorie_limit
+
+    window = calorie_intake(student, [today - timedelta(days=i) for i in range(AVERAGE_WINDOW_DAYS)])
+    today_intake = window[0]
+    eaten = [d for d in window if d.plates]
+    average = round(sum(d.total for d in eaten) / len(eaten)) if eaten else None
+
+    week = calorie_intake(student, _recent_working_days(CHART_DAYS, today))
+    # Round the scale up to the next 500 kcal so the gridlines land on round numbers.
+    scale = max(500, -(-max([d.total for d in week] + [limit or 0]) // 500) * 500)
+    bars = [{
+        'day': d,
+        'is_today': d.date == today,
+        'over_limit': bool(limit) and d.total > limit,
+        'pct': round(d.total / scale * 100, 1),
+        'meals': _meals(d),
+    } for d in week]
+
+    upcoming_days = calorie_intake(
+        student, [today + timedelta(days=i) for i in range(1, calendar.PLANNING_DAYS_AHEAD + 1)]
+    )
+    upcoming = [d for d in upcoming_days if d.plates]
+
+    return render(request, 'web/student_profile.html', {
+        'student': student,
+        'form': form,
+        'limit': limit,
+        'today_intake': today_intake,
+        'today_meals': _meals(today_intake),
+        'today_pct': min(100, round(today_intake.total / limit * 100)) if limit else None,
+        'remaining': limit - today_intake.total if limit else None,
+        'over_limit': today_intake.total - limit if limit else None,
+        'average': average,
+        'average_days': len(eaten),
+        'average_window': AVERAGE_WINDOW_DAYS,
+        'bars': bars,
+        'week_has_meals': any(d.plates for d in week),
+        'week_unknown': sum(d.unknown_plates for d in week),
+        'gridlines': [{'label': f'{scale * i // 2:,}', 'pct': 50 * i} for i in (2, 1, 0)],
+        'limit_pct': round(limit / scale * 100, 1) if limit else None,
+        'upcoming': upcoming,
+        'upcoming_total': sum(d.total for d in upcoming),
+    }, status=400 if form.errors else 200)
+
+
+# --- Notifications ---------------------------------------------------------------------------
+
+
+def _back(request):
+    return _safe_next(request, request.POST.get('next', '')) or reverse('web:student-menu')
+
+
+@require_POST
+@student_required
+def open_notification(request, student, pk):
+    """Marks a notification read and goes to what it's about."""
+    note = mark_read(request.user, pk)
+    if note is None:
+        return redirect(_back(request))
+    return redirect(_safe_next(request, note.url) or _back(request))
+
+
+@require_POST
+@student_required
+def read_all_notifications(request, student):
+    mark_all_read(request.user)
+    return redirect(_back(request))

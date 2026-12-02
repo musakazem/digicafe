@@ -12,6 +12,8 @@
       </div>
       <nav class="admin-nav">{% block nav %}{% endblock %}</nav>
 
+      {% if show_notification_tray %}{% include "web/partials/notification_tray.html" %}{% endif %}
+
       {# <details> gives a click-to-open menu with no JavaScript; app.js closes it on outside clicks. #}
       <details class="account-menu" data-dismissable>
         <summary class="btn btn-header-ghost">

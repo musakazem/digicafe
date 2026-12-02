@@ -1,0 +1,95 @@
+{% extends "web/org_layout.html" %}
+{% load web_tags %}
+{% block title %}Donated meals · DigiCafe{% endblock %}
+{% block content %}
+<div class="stack-4">
+  <div class="page-head">
+    <div>
+      <h1 class="text-2xl font-semibold">Donated meals</h1>
+      <p class="muted text-sm">Plates the cafeteria has set aside for {{ org.name }} and other partner organizations, today and tomorrow.</p>
+    </div>
+    {% if open_claims %}
+      <a class="btn btn-outline" href="{% url 'web:org-claims' %}">{{ open_claims }} claim{{ open_claims|pluralize }} to collect</a>
+    {% endif %}
+  </div>
+
+  <p class="info-banner">
+    {% icon "heart" "icon icon-4 shrink-0" %}
+    <span>Claim the plates you need. Each claim gets a 6-digit pickup code; show it at the cafeteria counter on that day
+      to collect the food. You can cancel a claim until it's collected.</span>
+  </p>
+
+  {% if not days %}
+    <div class="empty-state">
+      <h2 class="text-lg font-semibold">No donated meals right now</h2>
+      <p class="muted text-sm">The cafeteria hasn't published a donation menu for today or tomorrow. Check back later.</p>
+    </div>
+  {% endif %}
+
+  {% for day in days %}
+    <section class="stack-3" aria-labelledby="day-{{ forloop.counter }}">
+      <h2 id="day-{{ forloop.counter }}" class="section-title">{{ day.label }}, {{ day.date|date:"l j F" }}
+        <span class="section-count">{{ day.left }} plate{{ day.left|pluralize }} left</span></h2>
+      <ul class="dish-grid">
+        {% for dish in day.dishes %}
+          {% with entry=dish.entry item=dish.entry.menu_item %}
+          <li class="dish-card{% if dish.gone %} is-sold-out{% endif %}">
+            <figure class="dish-card-media">
+              {% if item.image %}
+                <img src="{{ item.image.url }}" alt="" width="800" height="600" loading="lazy" decoding="async">
+              {% else %}
+                <div class="dish-card-placeholder">{% icon "utensils-crossed" "icon icon-8" %}</div>
+              {% endif %}
+              {% if dish.gone %}<span class="badge dish-card-flag">All claimed</span>{% endif %}
+            </figure>
+            <div class="dish-card-body">
+              <div class="dish-card-top">
+                <h3 class="dish-card-name">{{ item.name }}</h3>
+              </div>
+              {% if item.description %}<p class="muted text-sm">{{ item.description }}</p>{% endif %}
+              {% if item.calories is not None %}
+                <p class="dish-card-kcal">{% icon "flame" %} <span>~{{ item.calories|kcal }} <span class="sr-only">per plate</span></span></p>
+              {% endif %}
+            </div>
+            <div class="dish-card-foot">
+              {% if dish.gone %}
+                <span class="muted text-sm">No plates left</span>
+              {% else %}
+                <span class="text-sm muted">{{ entry.available_quantity }} plate{{ entry.available_quantity|pluralize }} left</span>
+                <button type="button" class="btn btn-primary" commandfor="claim-{{ entry.id }}" command="show-modal">Claim</button>
+              {% endif %}
+            </div>
+            {% if not dish.gone or dish.auto_open %}
+              <dialog id="claim-{{ entry.id }}" class="dialog" aria-labelledby="claim-{{ entry.id }}-title"{% if dish.auto_open %} data-auto-open{% endif %}>
+                <form method="post" action="{% url 'web:org-claim' %}" class="dialog-body" data-pending-form>
+                  {% csrf_token %}
+                  <input type="hidden" name="item" value="{{ entry.id }}">
+                  <div class="dialog-header">
+                    <h2 class="dialog-title" id="claim-{{ entry.id }}-title">Claim {{ item.name }}</h2>
+                    <p class="dialog-description">{{ day.label }}, {{ day.date|date:"l j F" }} · {{ entry.available_quantity }} plate{{ entry.available_quantity|pluralize }} left</p>
+                  </div>
+                  <div class="field-group">
+                    <div class="field"{% if dish.error %} data-invalid{% endif %}>
+                      <label class="field-label" for="qty-{{ entry.id }}">Plates</label>
+                      <input class="input input-lg" id="qty-{{ entry.id }}" name="quantity" type="number" inputmode="numeric"
+                             min="1" max="{{ entry.available_quantity|default:1 }}" value="{{ dish.quantity }}" required
+                             {% if dish.error %}aria-invalid="true" aria-describedby="qty-{{ entry.id }}-error"{% endif %}>
+                      {% if dish.error %}<p class="field-error" id="qty-{{ entry.id }}-error">{{ dish.error }}</p>{% endif %}
+                      <p class="field-description">Collect them at the counter on {{ day.date|date:"l" }} with the pickup code you'll get.</p>
+                    </div>
+                  </div>
+                  <div class="dialog-footer">
+                    <button type="button" class="btn btn-outline" commandfor="claim-{{ entry.id }}" command="close">Cancel</button>
+                    <button type="submit" class="btn btn-primary" data-pending-label="Claiming…">Claim plates</button>
+                  </div>
+                </form>
+              </dialog>
+            {% endif %}
+          </li>
+          {% endwith %}
+        {% endfor %}
+      </ul>
+    </section>
+  {% endfor %}
+</div>
+{% endblock %}

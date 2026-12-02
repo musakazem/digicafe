@@ -1,0 +1,52 @@
+{% extends "web/org_layout.html" %}
+{% load web_tags %}
+{% block title %}My claims · DigiCafe{% endblock %}
+{% block content %}
+<div class="stack-4">
+  <div class="page-head">
+    <div>
+      <h1 class="text-2xl font-semibold">My claims</h1>
+      <p class="muted text-sm">Donated plates {{ org.name }} has claimed, soonest first.</p>
+    </div>
+    <a class="btn btn-primary" href="{% url 'web:org-menu' %}">{% icon "plus" %} Claim meals</a>
+  </div>
+
+  <section class="stack-3" aria-labelledby="upcoming-title">
+    <h2 id="upcoming-title" class="section-title">To collect</h2>
+    {% if upcoming %}
+      <ul class="reservation-list">
+        {% for row in upcoming %}{% include "web/partials/claim_row.html" %}{% endfor %}
+      </ul>
+    {% else %}
+      <div class="empty-state">
+        <p class="muted text-sm">Nothing to collect. <a class="link" href="{% url 'web:org-menu' %}">See the donated meals</a> to claim some.</p>
+      </div>
+    {% endif %}
+  </section>
+
+  {% if past %}
+    <section class="stack-3" aria-labelledby="past-title" id="past">
+      <h2 id="past-title" class="section-title">Collected and cancelled <span class="section-count">{{ past_page.paginator.count }}</span></h2>
+      <ul class="reservation-list is-past">
+        {% for row in past %}{% include "web/partials/claim_row.html" %}{% endfor %}
+      </ul>
+      {% if past_page.has_other_pages %}
+        {# Plain links, so each page has its own URL; #past keeps the list in view after the reload. #}
+        <nav class="pagination" aria-label="Collected and cancelled pages">
+          {% if past_page.has_previous %}
+            <a class="btn btn-outline btn-sm" href="?page={{ past_page.previous_page_number }}#past" rel="prev">{% icon "chevron-left" %} Newer</a>
+          {% else %}
+            <span class="btn btn-outline btn-sm" aria-disabled="true">{% icon "chevron-left" %} Newer</span>
+          {% endif %}
+          <span class="pagination-status">{{ past_page.start_index }}–{{ past_page.end_index }} of {{ past_page.paginator.count }}</span>
+          {% if past_page.has_next %}
+            <a class="btn btn-outline btn-sm" href="?page={{ past_page.next_page_number }}#past" rel="next">Older {% icon "chevron-right" %}</a>
+          {% else %}
+            <span class="btn btn-outline btn-sm" aria-disabled="true">Older {% icon "chevron-right" %}</span>
+          {% endif %}
+        </nav>
+      {% endif %}
+    </section>
+  {% endif %}
+</div>
+{% endblock %}

@@ -13,7 +13,19 @@
     </span>
   </div>
   <div class="reservation-side">
+    {% if row.r.status == 'paid' and row.r.pickup_code %}
+      <span class="pickup-code" title="Show this code at the counter when you collect your meal">
+        <span class="pickup-code-label">Pickup code</span>
+        <span class="pickup-code-digits">{{ row.r.pickup_code|pickup_code }}</span>
+      </span>
+    {% endif %}
     <span class="badge {{ row.status_class }}">{{ row.status_label }}</span>
+    {% if row.can_pay %}
+      <form method="post" action="{% url 'web:pay-reservation' row.r.id %}" data-pending-form>
+        {% csrf_token %}
+        <button type="submit" class="btn btn-primary btn-sm" data-pending-label="Opening bKash…">Pay {{ row.r.amount_due|taka }}</button>
+      </form>
+    {% endif %}
     {% if row.can_cancel %}
       <button type="button" class="btn btn-outline btn-sm" commandfor="cancel-{{ row.r.id }}" command="show-modal">Cancel</button>
       <dialog id="cancel-{{ row.r.id }}" class="dialog dialog-alert" role="alertdialog" aria-labelledby="cancel-{{ row.r.id }}-title">

@@ -22,6 +22,12 @@ ICONS = {
     'send': '<path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/>',
     'moon': '<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>',
     'monitor': '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>',
+    'flame': '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+    'triangle-alert': '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+    'bell': '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
+    'wallet': '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
+    'heart': '<path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/>',
+    'pencil': '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
     'rotate-ccw': '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
 }
 
@@ -48,5 +54,60 @@ def taka(amount):
 
 
 @register.filter
+def kcal(value):
+    """1850 -> 1,850 kcal. Empty for unknown (None)."""
+    if value is None or value == '':
+        return ''
+    return f'{int(value):,} kcal'
+
+
+@register.filter
 def dishes(count):
     return '1 dish' if count == 1 else f'{count} dishes'
+
+
+@register.simple_tag
+def asset(path):
+    """{% asset 'web/app.css' %}: the static URL plus ?v=<last modified>, so browsers fetch
+    the new file after every change instead of using a stale cached copy."""
+    from django.contrib.staticfiles import finders
+    from django.templatetags.static import static
+
+    url = static(path)
+    found = finders.find(path)
+    if found:
+        import os
+
+        url += f'?v={int(os.path.getmtime(found))}'
+    return url
+
+
+@register.filter
+def ago(moment):
+    """A short "how long ago": just now, 5 min ago, 3 h ago, 2 days ago, then the date."""
+    from django.utils import timezone
+
+    seconds = (timezone.now() - moment).total_seconds()
+    if seconds < 60:
+        return 'just now'
+    if seconds < 3600:
+        return f'{int(seconds // 60)} min ago'
+    if seconds < 86400:
+        return f'{int(seconds // 3600)} h ago'
+    if seconds < 7 * 86400:
+        days = int(seconds // 86400)
+        return '1 day ago' if days == 1 else f'{days} days ago'
+    local = timezone.localtime(moment)
+    return f'{local.day} {local:%b}'
+
+
+@register.filter
+def absolute(value):
+    """-12 -> 12."""
+    return abs(value)
+
+
+@register.filter
+def pickup_code(code):
+    """482913 -> 482 913, easier to read out at the counter."""
+    return f'{code[:3]} {code[3:]}' if code and len(code) == 6 else code

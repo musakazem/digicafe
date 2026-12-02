@@ -1,0 +1,37 @@
+{% load web_tags %}
+<li class="reservation">
+  <div class="reservation-when">
+    <span class="reservation-day">{% if row.is_today %}Today{% else %}{{ row.c.claim_date|date:"D" }}{% endif %}</span>
+    <span class="reservation-date">{{ row.c.claim_date|date:"j M" }}</span>
+  </div>
+  <div class="reservation-what">
+    <span class="meal-cell-label meal-label-inline">{% icon "heart" "icon icon-3" %} Donation</span>
+    <span class="font-medium">{{ row.c.quantity }} × {{ row.dish.name }}</span>
+    <span class="muted text-xs">claimed {{ row.c.created_at|date:"j M, g:i A" }}{% if row.c.picked_up_at %} · picked up {{ row.c.picked_up_at|date:"j M, g:i A" }}{% endif %}</span>
+  </div>
+  <div class="reservation-side">
+    {% if row.show_code %}
+      <span class="pickup-code" title="Show this code at the counter when you collect the plates">
+        <span class="pickup-code-label">Pickup code</span>
+        <span class="pickup-code-digits">{{ row.c.pickup_code|pickup_code }}</span>
+      </span>
+    {% endif %}
+    <span class="badge {{ row.status_class }}">{{ row.status_label }}</span>
+    {% if row.can_cancel %}
+      <button type="button" class="btn btn-outline btn-sm" commandfor="cancel-{{ row.c.id }}" command="show-modal">Cancel</button>
+      <dialog id="cancel-{{ row.c.id }}" class="dialog dialog-alert" role="alertdialog" aria-labelledby="cancel-{{ row.c.id }}-title">
+        <div class="dialog-body">
+          <div class="dialog-header">
+            <h2 class="dialog-title" id="cancel-{{ row.c.id }}-title">Cancel {{ row.c.quantity }} × {{ row.dish.name }}?</h2>
+            <p class="dialog-description">{{ row.c.claim_date|date:"l, j F" }}. The plates go back for other organizations, and the pickup code stops working.</p>
+          </div>
+          <form method="post" action="{% url 'web:org-cancel-claim' row.c.id %}" class="dialog-footer" data-pending-form>
+            {% csrf_token %}
+            <button type="button" class="btn btn-outline" commandfor="cancel-{{ row.c.id }}" command="close" autofocus>Keep claim</button>
+            <button type="submit" class="btn btn-destructive" data-pending-label="Cancelling…">Cancel claim</button>
+          </form>
+        </div>
+      </dialog>
+    {% endif %}
+  </div>
+</li>

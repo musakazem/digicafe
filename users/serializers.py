@@ -27,7 +27,7 @@ class AdminSignupSerializer(serializers.Serializer):
 
     full_name = serializers.CharField(max_length=150)
     email = serializers.EmailField()
-    employee_id = serializers.CharField(max_length=50)
+    faculty_id = serializers.CharField(max_length=50)
     department = serializers.CharField(max_length=100, required=False, allow_blank=True, default='')
     password = serializers.CharField(write_only=True, trim_whitespace=False)
 
@@ -43,12 +43,12 @@ class AdminSignupSerializer(serializers.Serializer):
             raise serializers.ValidationError('An account with this email already exists.')
         return value
 
-    def validate_employee_id(self, value):
+    def validate_faculty_id(self, value):
         value = value.strip()
         if not value:
-            raise serializers.ValidationError('Enter your employee ID.')
-        if AdminProfile.objects.filter(employee_id__iexact=value).exists():
-            raise serializers.ValidationError('This employee ID is already registered.')
+            raise serializers.ValidationError('Enter your faculty ID.')
+        if AdminProfile.objects.filter(faculty_id__iexact=value).exists():
+            raise serializers.ValidationError('This faculty ID is already registered.')
         return value
 
     def validate(self, attrs):
@@ -70,7 +70,7 @@ class AdminSignupSerializer(serializers.Serializer):
         )
         AdminProfile.objects.create(
             user=user,
-            employee_id=validated_data['employee_id'],
+            faculty_id=validated_data['faculty_id'],
             department=validated_data.get('department', '').strip(),
         )
         return user

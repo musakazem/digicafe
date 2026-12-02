@@ -1,0 +1,99 @@
+{% extends "web/admin_layout.html" %}
+{% load web_tags %}
+{% block title %}Pickup · DigiCafe Admin{% endblock %}
+{% block content %}
+<div class="stack-4 pickup-page">
+  <div class="page-head">
+    <div>
+      <h1 class="text-2xl font-semibold">Pickup</h1>
+      <p class="muted text-sm">Enter the 6-digit code the student or partner organization shows you, check the order, then hand it over.</p>
+    </div>
+    <p class="pickup-tally">
+      <span><strong class="tabular">{{ picked_up_count }}</strong> picked up</span>
+      <span><strong class="tabular">{{ waiting_count }}</strong> still to collect today</span>
+    </p>
+  </div>
+
+  <section class="card" aria-labelledby="code-title">
+    <div class="card-header">
+      <h2 id="code-title" class="card-title text-lg">Pickup code</h2>
+    </div>
+    <div class="card-content">
+      <form method="post" action="{% url 'web:admin-pickup' %}" class="pickup-form" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="step" value="find">
+        <label class="sr-only" for="pickup-code">Pickup code</label>
+        <input class="input pickup-input" id="pickup-code" name="code" value="{{ code }}" inputmode="numeric"
+               autocomplete="off" maxlength="7" placeholder="000 000" {% if not ticket %}autofocus{% endif %}
+               {% if error %}aria-invalid="true" aria-describedby="pickup-error"{% endif %}>
+        <button type="submit" class="btn btn-primary btn-lg">Find order</button>
+      </form>
+      {% if error %}<div class="alert alert-destructive pickup-error" id="pickup-error" role="alert">{{ error }}</div>{% endif %}
+    </div>
+  </section>
+
+  {% if ticket %}
+    <section class="card pickup-order{% if can_hand_over %} is-ready{% endif %}" aria-labelledby="order-title">
+      <div class="card-header">
+        <p class="stat-label">Code {{ ticket.code|pickup_code }}{% if ticket.kind == 'claim' %} · <span class="badge badge-pink">Donation</span>{% endif %}</p>
+        <h2 id="order-title" class="pickup-dish">{{ ticket.title }}</h2>
+        <p class="card-description">
+          {{ ticket.meal }},
+          {% if ticket.date == today %}today{% else %}{{ ticket.date|date:"l j F" }}{% endif %}
+          · {{ ticket.note }}
+        </p>
+      </div>
+      <div class="card-content stack-4">
+        <dl class="details-list">
+          {% for label, value in ticket.details %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+        </dl>
+        {% if can_hand_over %}
+          <form method="post" action="{% url 'web:admin-pickup' %}" data-pending-form>
+            {% csrf_token %}
+            <input type="hidden" name="step" value="confirm">
+            <input type="hidden" name="kind" value="{{ ticket.kind }}">
+            <input type="hidden" name="order" value="{{ ticket.id }}">
+            <input type="hidden" name="code" value="{{ ticket.code }}">
+            <div class="pickup-actions">
+              <a class="btn btn-outline btn-lg" href="{% url 'web:admin-pickup' %}">Not this one</a>
+              <button type="submit" class="btn btn-publish btn-lg" data-pending-label="Saving…" autofocus>Mark as picked up</button>
+            </div>
+          </form>
+        {% else %}
+          <p class="info-banner">{% icon "triangle-alert" "icon shrink-0" %}
+            <span>This {% if ticket.kind == 'claim' %}claim{% else %}order{% endif %} is for {{ ticket.date|date:"l j F" }}. It can only be picked up on that day.</span></p>
+        {% endif %}
+      </div>
+    </section>
+  {% endif %}
+
+  <section class="card" aria-labelledby="recent-title">
+    <div class="card-header">
+      <h2 id="recent-title" class="card-title text-lg">Picked up today</h2>
+      <p class="card-description">The latest 10.</p>
+    </div>
+    <div class="card-content">
+      {% if recent_pickups %}
+        <div class="table-scroll">
+          <table class="table">
+            <thead><tr><th scope="col">Time</th><th scope="col">Code</th><th scope="col">For</th><th scope="col">Order</th><th scope="col">Handed over by</th></tr></thead>
+            <tbody>
+              {% for r in recent_pickups %}
+                <tr>
+                  <td class="nowrap tabular">{{ r.at|time:"H:i" }}</td>
+                  <td class="nowrap tabular">{{ r.code|pickup_code }}</td>
+                  <td>{{ r.who }}{% if r.who_id %} <span class="muted tabular">{{ r.who_id }}</span>{% endif %}</td>
+                  <td>{{ r.what }} <span class="muted">({{ r.meal }})</span></td>
+                  <td class="muted">{{ r.picked_up_by.full_name|default:"–" }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="muted text-sm">Nothing picked up yet today.</p>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

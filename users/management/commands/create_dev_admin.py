@@ -33,7 +33,7 @@ class Command(BaseCommand):
         user.is_superuser = True
         user.set_password(password)
         user.save()
-        AdminProfile.objects.get_or_create(user=user, defaults={'employee_id': 'DEV-ADMIN'})
+        AdminProfile.objects.get_or_create(user=user, defaults={'faculty_id': 'DEV-ADMIN'})
 
         action = 'Created' if created else 'Reset'
         self.stdout.write(self.style.SUCCESS(f'{action} development admin: {email} / {password}'))

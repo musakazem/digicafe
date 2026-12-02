@@ -25,11 +25,27 @@
   </section>
 
   {% if past %}
-    <section class="stack-3" aria-labelledby="past-title">
-      <h2 id="past-title" class="section-title">Past and cancelled</h2>
+    <section class="stack-3" aria-labelledby="past-title" id="past">
+      <h2 id="past-title" class="section-title">Past and cancelled <span class="section-count">{{ past_page.paginator.count }}</span></h2>
       <ul class="reservation-list is-past">
         {% for row in past %}{% include "web/partials/reservation_row.html" %}{% endfor %}
       </ul>
+      {% if past_page.has_other_pages %}
+        {# Plain links, so each page has its own URL; #past keeps the list in view after the reload. #}
+        <nav class="pagination" aria-label="Past and cancelled pages">
+          {% if past_page.has_previous %}
+            <a class="btn btn-outline btn-sm" href="?page={{ past_page.previous_page_number }}#past" rel="prev">{% icon "chevron-left" %} Newer</a>
+          {% else %}
+            <span class="btn btn-outline btn-sm" aria-disabled="true">{% icon "chevron-left" %} Newer</span>
+          {% endif %}
+          <span class="pagination-status">{{ past_page.start_index }}–{{ past_page.end_index }} of {{ past_page.paginator.count }}</span>
+          {% if past_page.has_next %}
+            <a class="btn btn-outline btn-sm" href="?page={{ past_page.next_page_number }}#past" rel="next">Older {% icon "chevron-right" %}</a>
+          {% else %}
+            <span class="btn btn-outline btn-sm" aria-disabled="true">Older {% icon "chevron-right" %}</span>
+          {% endif %}
+        </nav>
+      {% endif %}
     </section>
   {% endif %}
 </div>
