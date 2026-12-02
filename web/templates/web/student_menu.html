@@ -17,8 +17,9 @@
 
   <p class="info-banner">
     {% icon "calendar-clock" "icon icon-4 shrink-0" %}
-    <span>Online payment isn't available yet. Your reservations are saved and wait for payment,
-      and you can cancel them until the day of the meal.</span>
+    <span>Reserve your plates here, then pay with bKash from
+      <a class="link" href="{% url 'web:student-reservations' %}">My reservations</a>. You can cancel an
+      unpaid reservation until the day of the meal.</span>
   </p>
 
   {% if not days %}
@@ -58,6 +59,16 @@
       {% for dish in dishes %}
         {% with entry=dish.entry %}
         <li class="dish-card{% if dish.sold_out %} is-sold-out{% endif %}">
+          {% with item=entry.menu_item %}
+          <figure class="dish-card-media">
+            {% if item.image %}
+              <img src="{{ item.image.url }}" alt="" width="800" height="600" loading="lazy" decoding="async">
+            {% else %}
+              <div class="dish-card-placeholder">{% icon selected_meal_icon "icon icon-8" %}</div>
+            {% endif %}
+            {% if dish.sold_out %}<span class="badge dish-card-flag">Sold out</span>{% endif %}
+          </figure>
+          {% endwith %}
           <div class="dish-card-body">
             <div class="dish-card-top">
               <h3 class="dish-card-name">{{ entry.menu_item.name }}</h3>
@@ -70,10 +81,13 @@
               </span>
             </div>
             {% if entry.menu_item.description %}<p class="muted text-sm">{{ entry.menu_item.description }}</p>{% endif %}
+            {% if entry.menu_item.calories is not None %}
+              <p class="dish-card-kcal">{% icon "flame" %} <span>~{{ entry.menu_item.calories|kcal }} <span class="sr-only">per plate</span></span></p>
+            {% endif %}
           </div>
           <div class="dish-card-foot">
             {% if dish.sold_out %}
-              <span class="badge badge-muted">Sold out</span>
+              <span class="muted text-sm">No plates left</span>
             {% else %}
               <span class="text-sm{% if entry.available_quantity <= 10 %} low-stock{% else %} muted{% endif %}">
                 {{ entry.available_quantity }} plate{{ entry.available_quantity|pluralize }} left

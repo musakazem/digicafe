@@ -1,0 +1,131 @@
+{% extends "web/admin_layout.html" %}
+{% load web_tags %}
+{% block title %}Users · DigiCafe Admin{% endblock %}
+{% block content %}
+<div class="stack-4">
+  <div class="page-head">
+    <div>
+      <h1 class="text-2xl font-semibold">Users</h1>
+      <p class="muted text-sm">Add cafeteria admins and partner organizations. Both sign in with their email at the staff sign-in page.
+        Students set up their own accounts from the roster.</p>
+    </div>
+  </div>
+
+  {% if created %}
+    <section class="card user-created" role="status" aria-labelledby="created-title">
+      <div class="card-header">
+        <h2 id="created-title" class="card-title text-lg">{% icon "user" %} Added {{ created.user.full_name }}</h2>
+        <p class="card-description">{{ created.user.get_role_display }} account. Pass these sign-in details on.</p>
+      </div>
+      <div class="card-content">
+        <dl class="details-list">
+          <div><dt>Sign-in page</dt><dd>{{ request.scheme }}://{{ request.get_host }}{% url 'web:login' %}</dd></div>
+          <div><dt>Email</dt><dd>{{ created.user.email }}</dd></div>
+          {% if created.password %}
+            <div><dt>Password</dt><dd><code class="generated-password">{{ created.password }}</code></dd></div>
+          {% else %}
+            <div><dt>Password</dt><dd class="muted">The one you entered</dd></div>
+          {% endif %}
+        </dl>
+        {% if created.password %}<p class="stat-note">This generated password is shown only once. Copy it now.</p>{% endif %}
+      </div>
+    </section>
+  {% endif %}
+
+  <div class="dishes-layout">
+    <section class="card" aria-labelledby="add-user-title">
+      <div class="card-header">
+        <h2 id="add-user-title" class="card-title text-lg">Add a user</h2>
+      </div>
+      <div class="card-content">
+        {# The type switch is two radio buttons; CSS (:has) shows the fields for the chosen type, no JavaScript needed. #}
+        <form method="post" action="{% url 'web:admin-users' %}" class="field-group user-form" data-pending-form novalidate autocomplete="off">
+          {% csrf_token %}
+          {% if form.non_field_errors %}<div class="alert alert-destructive" role="alert">{{ form.non_field_errors.0 }}</div>{% endif %}
+          <fieldset class="field"{% if form.kind.errors %} data-invalid{% endif %}>
+            <legend class="field-label">Type of user</legend>
+            <div class="segmented">
+              {% for value, label in form.kind.field.choices %}
+                <label class="segmented-option">
+                  <input type="radio" name="{{ form.kind.html_name }}" value="{{ value }}"{% if kind == value %} checked{% endif %}>
+                  {% if value == 'admin' %}{% icon "user" %}{% else %}{% icon "heart" %}{% endif %} {{ label }}
+                </label>
+              {% endfor %}
+            </div>
+            {% if form.kind.errors %}<p class="field-error">{{ form.kind.errors.0 }}</p>{% endif %}
+          </fieldset>
+
+          {% include "web/partials/text_field.html" with field=form.full_name label="Name" placeholder="A person's or organization's name" %}
+
+          {% include "web/partials/text_field.html" with field=form.email label="Email" type="email" placeholder="name@example.org" %}
+          {% include "web/partials/text_field.html" with field=form.password label="Password" type="password" optional=True autocomplete="new-password" description="At least 8 characters. Leave it empty to generate one, shown once after adding." %}
+
+          <div class="for-admin field-group">
+            {% include "web/partials/text_field.html" with field=form.faculty_id label="Faculty ID" placeholder="e.g. FAC-014" %}
+            {% include "web/partials/text_field.html" with field=form.department label="Department" optional=True placeholder="e.g. Cafeteria" %}
+          </div>
+          <div class="for-organization field-group">
+            {% include "web/partials/text_field.html" with field=form.contact_person label="Contact person" optional=True placeholder="Who collects the food" %}
+            {% include "web/partials/text_field.html" with field=form.phone label="Phone" optional=True inputmode="tel" placeholder="e.g. 01711000000" %}
+            {% include "web/partials/text_field.html" with field=form.address label="Address" optional=True %}
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-xl" data-pending-label="Adding…">{% icon "plus" %} Add user</button>
+        </form>
+      </div>
+    </section>
+
+    <div class="stack-4">
+      <section class="card" aria-labelledby="admins-title">
+        <div class="card-header">
+          <h2 id="admins-title" class="card-title text-lg">Admins <span class="section-count">{{ admins|length }}</span></h2>
+        </div>
+        <div class="card-content">
+          <div class="table-scroll">
+            <table class="table">
+              <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Faculty ID</th><th scope="col">Added</th></tr></thead>
+              <tbody>
+                {% for u in admins %}
+                  <tr{% if created and created.user.id == u.id %} class="is-new"{% endif %}>
+                    <td>{{ u.full_name }}{% if u == request.user %} <span class="muted">(you)</span>{% endif %}{% if not u.is_active %} <span class="badge badge-muted">Inactive</span>{% endif %}</td>
+                    <td>{{ u.email }}</td>
+                    <td class="tabular">{{ u.admin_profile.faculty_id|default:"–" }}</td>
+                    <td class="muted nowrap">{{ u.created_at|date:"j M Y" }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="orgs-title">
+        <div class="card-header">
+          <h2 id="orgs-title" class="card-title text-lg">Partner organizations <span class="section-count">{{ organizations|length }}</span></h2>
+        </div>
+        <div class="card-content">
+          {% if organizations %}
+            <div class="table-scroll">
+              <table class="table">
+                <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Contact</th><th scope="col">Added</th></tr></thead>
+                <tbody>
+                  {% for u in organizations %}
+                    <tr{% if created and created.user.id == u.id %} class="is-new"{% endif %}>
+                      <td>{{ u.full_name }}{% if not u.is_active %} <span class="badge badge-muted">Inactive</span>{% endif %}</td>
+                      <td>{{ u.email }}</td>
+                      <td>{{ u.organization_profile.contact_person|default:"–" }}{% if u.organization_profile.phone %} <span class="muted tabular">{{ u.organization_profile.phone }}</span>{% endif %}</td>
+                      <td class="muted nowrap">{{ u.created_at|date:"j M Y" }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <p class="muted text-sm">No partner organizations yet.</p>
+          {% endif %}
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}

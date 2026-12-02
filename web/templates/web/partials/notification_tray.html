@@ -1,0 +1,52 @@
+{% load web_tags %}
+{% comment %}
+  The bell in the header. Like the account menu it's a <details>, so it opens without JavaScript
+  and app.js closes it on outside clicks. Opening a notification marks it read (a POST) and goes
+  to the page it's about.
+{% endcomment %}
+<details class="notif-tray" data-dismissable>
+  <summary class="btn btn-header-ghost btn-icon notif-bell"
+           aria-label="Notifications{% if unread_notifications %}, {{ unread_notifications }} unread{% endif %}">
+    {% icon "bell" %}
+    {% if unread_notifications %}
+      <span class="notif-count" aria-hidden="true">{% if unread_notifications > 9 %}9+{% else %}{{ unread_notifications }}{% endif %}</span>
+    {% endif %}
+  </summary>
+  <div class="menu-content notif-panel">
+    <div class="notif-head">
+      <span class="font-medium">Notifications</span>
+      {% if unread_notifications %}
+        <form method="post" action="{% url 'web:read-all-notifications' %}">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button type="submit" class="link-button notif-read-all">Mark all as read</button>
+        </form>
+      {% endif %}
+    </div>
+    {% if notifications %}
+      <ul class="notif-list">
+        {% for note in notifications %}
+          <li>
+            <form method="post" action="{% url 'web:open-notification' note.id %}">
+              {% csrf_token %}
+              <input type="hidden" name="next" value="{{ request.get_full_path }}">
+              <button type="submit" class="notif-item{% if not note.is_read %} is-unread{% endif %}">
+                <span class="notif-icon notif-icon-{{ note.kind }}">
+                  {% if note.kind == 'calorie_limit' %}{% icon "flame" %}{% else %}{% icon "wallet" %}{% endif %}
+                </span>
+                <span class="notif-text">
+                  <span class="notif-title">{{ note.title }}</span>
+                  {% if note.body %}<span class="notif-body">{{ note.body }}</span>{% endif %}
+                  <span class="notif-time">{{ note.created_at|ago }}</span>
+                </span>
+                {% if not note.is_read %}<span class="notif-dot"><span class="sr-only">Unread</span></span>{% endif %}
+              </button>
+            </form>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="notif-empty">You're all caught up. Reservations to pay and days over your calorie limit show up here.</p>
+    {% endif %}
+  </div>
+</details>

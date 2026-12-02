@@ -1,0 +1,231 @@
+{% extends "web/admin_layout.html" %}
+{% load web_tags %}
+{% block title %}Accounts · DigiCafe Admin{% endblock %}
+{% block content %}
+<div class="stack-4">
+  <div class="page-head">
+    <div>
+      <h1 class="text-2xl font-semibold">Accounts</h1>
+      <p class="muted text-sm">Orders and revenue for {{ report.start|date:"j M" }} – {{ report.end|date:"j M Y" }}.
+        Sales are paid and picked-up orders, counted on the day the meal is served.</p>
+    </div>
+    <nav class="meal-tabs" aria-label="Period">
+      {% for days in periods %}
+        <a href="?days={{ days }}" class="meal-tab{% if days == period %} selected{% endif %}"
+           {% if days == period %}aria-current="page"{% endif %}>{{ days }} days</a>
+      {% endfor %}
+    </nav>
+  </div>
+
+  {# --- Headline numbers ---------------------------------------------------------------- #}
+  <section class="stat-grid stat-grid-wide" aria-label="Totals">
+    <div class="card stat-tile">
+      <p class="stat-label">Revenue</p>
+      <p class="stat-value">{{ report.revenue|taka }}</p>
+      {% with change=report.revenue_change %}
+        {% if change is None %}
+          <p class="stat-note">No sales in the {{ period }} days before to compare with.</p>
+        {% elif change > 0 %}
+          <p class="stat-note"><span class="change-up">▲ {{ change }}%</span> on the previous {{ period }} days</p>
+        {% elif change < 0 %}
+          <p class="stat-note"><span class="change-down">▼ {{ change|absolute }}%</span> on the previous {{ period }} days</p>
+        {% else %}
+          <p class="stat-note">Same as the previous {{ period }} days</p>
+        {% endif %}
+      {% endwith %}
+    </div>
+    <div class="card stat-tile">
+      <p class="stat-label">Orders sold</p>
+      <p class="stat-value">{{ report.orders }}</p>
+      <p class="stat-note">{{ report.plates }} plate{{ report.plates|pluralize }}</p>
+    </div>
+    <div class="card stat-tile">
+      <p class="stat-label">Average order</p>
+      <p class="stat-value">{% if report.average_order is not None %}{{ report.average_order|taka }}{% else %}<span class="muted">–</span>{% endif %}</p>
+      <p class="stat-note">Plates only, without donations</p>
+    </div>
+    <div class="card stat-tile">
+      <p class="stat-label">Donations</p>
+      <p class="stat-value">{{ report.donations|taka }}</p>
+      <p class="stat-note">Paid with orders, passed on to partner organizations. Not part of revenue.</p>
+    </div>
+    <div class="card stat-tile">
+      <p class="stat-label">Waiting for payment</p>
+      <p class="stat-value">{{ report.pending_amount|taka }}</p>
+      <p class="stat-note">{{ report.pending_orders }} unpaid order{{ report.pending_orders|pluralize }} for today onwards</p>
+    </div>
+    <div class="card stat-tile">
+      <p class="stat-label">Booked ahead</p>
+      <p class="stat-value">{{ report.ahead_revenue|taka }}</p>
+      <p class="stat-note">{{ report.ahead_orders }} paid order{{ report.ahead_orders|pluralize }} for meals after today</p>
+    </div>
+  </section>
+
+  {# --- Daily revenue -------------------------------------------------------------------- #}
+  <section class="card" aria-labelledby="daily-title">
+    <div class="card-header">
+      <h2 id="daily-title" class="card-title text-lg">Daily revenue</h2>
+      <p class="card-description">Working days only. Hover or tap a day for its orders and the breakfast and lunch split.</p>
+    </div>
+    <div class="card-content">
+      <div class="bar-chart bar-chart-money{% if not has_sales %} is-empty{% endif %}">
+        <div class="bar-plot">
+          {% for line in gridlines %}
+            <div class="bar-grid" style="bottom: {{ line.pct }}%"><span>{{ line.label }}</span></div>
+          {% endfor %}
+          <ol class="bar-cols">
+            {% for bar in bars %}
+              <li class="bar-col{% if bar.is_today %} is-today{% endif %}" tabindex="0"
+                  aria-label="{{ bar.day.date|date:'l j F' }}: {{ bar.day.revenue|taka }} from {{ bar.day.orders }} order{{ bar.day.orders|pluralize }}">
+                <span class="bar-fill" style="height: {{ bar.pct }}%">
+                  {% if bar.is_today and bar.day.revenue %}<span class="bar-value">{{ bar.day.revenue|taka }}</span>{% endif %}
+                  <span class="bar-tip" role="tooltip">
+                    <strong>{{ bar.day.date|date:"D j M" }} · {{ bar.day.revenue|taka }}</strong>
+                    <span class="bar-tip-row">Orders <span>{{ bar.day.orders }} ({{ bar.day.plates }} plate{{ bar.day.plates|pluralize }})</span></span>
+                    {% for meal in bar.meals %}<span class="bar-tip-row">{{ meal.label }} <span>{{ meal.revenue|taka }}</span></span>{% endfor %}
+                    <span class="bar-tip-row">Donations <span>{{ bar.day.donations|taka }}</span></span>
+                  </span>
+                </span>
+              </li>
+            {% endfor %}
+          </ol>
+          {% if not has_sales %}<p class="bar-empty muted text-sm">No sales in this period.</p>{% endif %}
+        </div>
+        <ol class="bar-axis" aria-hidden="true">
+          {% for bar in bars %}
+            <li class="{% if bar.is_today %}is-today{% endif %}{% if bar.alt_label %} is-alt-label{% endif %}">
+              {% if bar.show_label %}
+                {% if short_axis %}
+                  <span>{% if bar.is_today %}Today{% else %}{{ bar.day.date|date:"j M" }}{% endif %}</span>
+                {% else %}
+                  <span>{% if bar.is_today %}Today{% else %}{{ bar.day.date|date:"D" }}{% endif %}</span>
+                  <span class="muted">{{ bar.day.date|date:"j M" }}</span>
+                {% endif %}
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ol>
+      </div>
+      <details class="chart-table">
+        <summary>Show as a table</summary>
+        <div class="table-scroll">
+          <table class="table">
+            <thead>
+              <tr>
+                <th scope="col">Day</th><th scope="col" class="num">Orders</th><th scope="col" class="num">Plates</th>
+                {% for meal in bars.0.meals %}<th scope="col" class="num">{{ meal.label }}</th>{% endfor %}
+                <th scope="col" class="num">Revenue</th><th scope="col" class="num">Donations</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for bar in bars reversed %}
+                <tr>
+                  <th scope="row">{{ bar.day.date|date:"D j M" }}</th>
+                  <td class="num">{{ bar.day.orders }}</td>
+                  <td class="num">{{ bar.day.plates }}</td>
+                  {% for meal in bar.meals %}<td class="num">{{ meal.revenue|taka }}</td>{% endfor %}
+                  <td class="num font-semibold">{{ bar.day.revenue|taka }}</td>
+                  <td class="num">{{ bar.day.donations|taka }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <div class="card-grid">
+    {# --- Top dishes ---------------------------------------------------------------------- #}
+    <section class="card" aria-labelledby="dishes-title">
+      <div class="card-header">
+        <h2 id="dishes-title" class="card-title text-lg">Top dishes</h2>
+        <p class="card-description">By revenue in this period.</p>
+      </div>
+      <div class="card-content">
+        {% if top_dishes %}
+          <ol class="rank-list">
+            {% for row in top_dishes %}
+              <li>
+                <div class="rank-top">
+                  <span class="rank-name">{{ row.dish.name }}</span>
+                  <span class="rank-value">{{ row.dish.revenue|taka }}</span>
+                </div>
+                <div class="rank-track" aria-hidden="true"><span style="width: {{ row.pct }}%"></span></div>
+                <span class="rank-meta">{{ row.dish.plates }} plate{{ row.dish.plates|pluralize }} in {{ row.dish.orders }} order{{ row.dish.orders|pluralize }}</span>
+              </li>
+            {% endfor %}
+          </ol>
+        {% else %}
+          <p class="muted text-sm">No sales in this period.</p>
+        {% endif %}
+      </div>
+    </section>
+
+    {# --- By meal and status -------------------------------------------------------------- #}
+    <section class="card" aria-labelledby="meals-title">
+      <div class="card-header">
+        <h2 id="meals-title" class="card-title text-lg">Breakfast and lunch</h2>
+        <p class="card-description">Sales by meal.</p>
+      </div>
+      <div class="card-content stack-4">
+        <table class="table">
+          <thead><tr><th scope="col">Meal</th><th scope="col" class="num">Orders</th><th scope="col" class="num">Plates</th><th scope="col" class="num">Revenue</th></tr></thead>
+          <tbody>
+            {% for row in meal_rows %}
+              <tr>
+                <th scope="row"><span class="table-icon">{% icon row.icon %} {{ row.meal.label }}</span></th>
+                <td class="num">{{ row.meal.orders }}</td>
+                <td class="num">{{ row.meal.plates }}</td>
+                <td class="num font-semibold">{{ row.meal.revenue|taka }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <div class="stack-3">
+          <h3 class="section-title">All orders in this period, by status</h3>
+          <ul class="status-list">
+            {% for s in statuses %}
+              <li><span class="badge {{ s.css }}">{{ s.label }}</span><span class="tabular">{{ s.count }}</span></li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  {# --- Recent orders --------------------------------------------------------------------- #}
+  <section class="card" aria-labelledby="recent-title">
+    <div class="card-header">
+      <h2 id="recent-title" class="card-title text-lg">Recent orders</h2>
+      <p class="card-description">The latest orders placed, whatever their status.</p>
+    </div>
+    <div class="card-content">
+      {% if recent %}
+        <div class="table-scroll">
+          <table class="table">
+            <thead>
+              <tr><th scope="col">Placed</th><th scope="col">Student</th><th scope="col">Order</th><th scope="col">Meal</th>
+                <th scope="col" class="num">Amount</th><th scope="col">Status</th></tr>
+            </thead>
+            <tbody>
+              {% for row in recent %}
+                <tr>
+                  <td class="muted nowrap">{{ row.r.created_at|ago }}</td>
+                  <td>{{ row.r.student.user.full_name }} <span class="muted tabular">{{ row.r.student.student_id }}</span></td>
+                  <td>{{ row.r.quantity }} × {{ row.r.daily_menu_item.menu_item.name }}</td>
+                  <td class="nowrap">{{ row.r.daily_menu_item.daily_menu.get_meal_type_display }}, {{ row.r.reservation_date|date:"j M" }}</td>
+                  <td class="num">{{ row.r.amount_due|taka }}</td>
+                  <td><span class="badge {{ row.status_class }}">{{ row.status_label }}</span></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="muted text-sm">No orders yet.</p>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

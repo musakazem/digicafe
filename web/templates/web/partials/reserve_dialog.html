@@ -14,7 +14,7 @@
 
     <div class="dialog-header">
       <h2 class="dialog-title" id="reserve-{{ entry.id }}-title">Reserve {{ entry.menu_item.name }}</h2>
-      <p class="dialog-description">{{ selected_meal_label }} · {{ selected_date_label }} · {{ entry.price|taka }} a plate</p>
+      <p class="dialog-description">{{ selected_meal_label }} · {{ selected_date_label }} · {{ entry.price|taka }} a plate{% if entry.menu_item.calories is not None %} · ~{{ entry.menu_item.calories|kcal }}{% endif %}</p>
     </div>
 
     <div class="field-group">

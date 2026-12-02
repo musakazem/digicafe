@@ -3,5 +3,20 @@
 {% block nav %}
   {% url 'web:admin-home' as weekly_url %}
   <a href="{{ weekly_url }}" class="nav-link{% if request.path == weekly_url %} active{% endif %}"
-     {% if request.path == weekly_url %}aria-current="page"{% endif %}>Weekly menu</a>
+     {% if request.path == weekly_url %}aria-current="page"{% endif %}><span class="hide-mobile">Weekly menu</span><span class="show-mobile">Week</span></a>
+  {% url 'web:admin-dishes' as dishes_url %}
+  <a href="{{ dishes_url }}" class="nav-link{% if request.path == dishes_url %} active{% endif %}"
+     {% if request.path == dishes_url %}aria-current="page"{% endif %}>Dishes</a>
+  {% url 'web:admin-donations' as donations_url %}
+  <a href="{{ donations_url }}" class="nav-link{% if request.path == donations_url %} active{% endif %}"
+     {% if request.path == donations_url %}aria-current="page"{% endif %}>Donations</a>
+  {% url 'web:admin-pickup' as pickup_url %}
+  <a href="{{ pickup_url }}" class="nav-link{% if request.path == pickup_url %} active{% endif %}"
+     {% if request.path == pickup_url %}aria-current="page"{% endif %}>Pickup</a>
+  {% url 'web:admin-accounts' as accounts_url %}
+  <a href="{{ accounts_url }}" class="nav-link{% if request.path == accounts_url %} active{% endif %}"
+     {% if request.path == accounts_url %}aria-current="page"{% endif %}><span class="hide-mobile">Accounts</span><span class="show-mobile">Sales</span></a>
+  {% url 'web:admin-users' as users_url %}
+  <a href="{{ users_url }}" class="nav-link{% if request.path == users_url %} active{% endif %}"
+     {% if request.path == users_url %}aria-current="page"{% endif %}>Users</a>
 {% endblock %}

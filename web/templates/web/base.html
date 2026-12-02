@@ -1,4 +1,4 @@
-{% load static %}<!doctype html>
+{% load static web_tags %}<!doctype html>
 {# data-theme pins light or dark; without it the device setting decides (see app.css). #}
 <html lang="en"{% if theme != "system" %} data-theme="{{ theme }}"{% endif %}>
 <head>
@@ -6,8 +6,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}DigiCafe{% endblock %}</title>
   <link rel="preload" href="{% static 'web/fonts/geist-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="{% static 'web/app.css' %}">
-  <script src="{% static 'web/app.js' %}" defer></script>
+  <link rel="stylesheet" href="{% asset 'web/app.css' %}">
+  <script src="{% asset 'web/app.js' %}" defer></script>
 </head>
 <body class="{% block body_class %}{% endblock %}">
   {% if messages %}

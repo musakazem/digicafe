@@ -15,6 +15,21 @@ if (!('commandForElement' in HTMLButtonElement.prototype)) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  // Dishes page: after adding a dish, scroll the list (not the page) to show it.
+  const newRow = document.querySelector('.catalog-row.is-new')
+  if (newRow) newRow.parentElement.scrollTop = newRow.offsetTop - newRow.parentElement.offsetTop - 8
+
+  // Add-to-meal dialogs: show the chosen dish's usual price in the "Price that day" box.
+  document.querySelectorAll('select[data-dish-select]').forEach((select) => {
+    const priceInput = select.form.querySelector('[data-price-override]')
+    const update = () => {
+      const price = select.selectedOptions[0]?.dataset.price
+      priceInput.placeholder = price ? `Usual price ${price}` : "Dish's usual price"
+    }
+    select.addEventListener('change', update)
+    update()
+  })
+
   // Reserve dialogs: keep the "Total" line in step with plates and donation.
   document.querySelectorAll('form[data-total]').forEach((form) => {
     const price = Number(form.dataset.price)

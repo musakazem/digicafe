@@ -5,12 +5,20 @@ with a message that is safe to show to the admin.
 """
 from datetime import date
 from decimal import Decimal
+from io import BytesIO
+from pathlib import Path
 
+from django.core.files import File
+from django.core.files.base import ContentFile
+from PIL import Image, ImageOps
 from django.db import IntegrityError, transaction
 from django.db.models import Prefetch
 
 from . import calendar
+from .dish_photos import BY_SLUG
 from .models import DailyMenu, DailyMenuItem, MenuItem
+
+STATIC_DIR = Path(__file__).resolve().parent / 'static'
 
 
 class MenuError(Exception):
@@ -30,13 +38,83 @@ def daily_menus_between(start: date, end: date):
 
 
 @transaction.atomic
-def create_menu_item(*, name, description, price, category, user=None) -> MenuItem:
+def create_menu_item(*, name, price, category, description='', user=None, calories: int | None = None,
+                     photo=None, stock_photo: str = '') -> MenuItem:
+    """Adds a dish to the catalog.
+
+    `photo` is an uploaded image file; `stock_photo` is the slug of a bundled photo
+    (menu/dish_photos.py). Both are optional, and an upload wins if both are given.
+    `calories` is the estimated kcal in one plate; None means unknown.
+    """
     name = name.strip()
     if MenuItem.objects.filter(name__iexact=name).exists():
         raise MenuError(f'"{name}" is already in the catalog. Pick it from the list instead.')
-    return MenuItem.objects.create(
-        name=name, description=description.strip(), price=price, category=category, created_by=user
+    if calories is not None and calories < 0:
+        raise MenuError('Calories cannot be negative.')
+    if stock_photo and not photo and stock_photo not in BY_SLUG:
+        raise MenuError('That photo is not in the library.')
+    item = MenuItem.objects.create(
+        name=name, description=description.strip(), price=price, category=category,
+        calories=calories, created_by=user,
     )
+    if photo:
+        attach_uploaded_photo(item, photo)
+    elif stock_photo:
+        attach_stock_photo(item, stock_photo)
+    return item
+
+
+#: Highest kcal per plate an admin can enter; anything above is almost certainly a typo.
+MAX_CALORIES = 5000
+
+
+def set_dish_calories(item_id: int, calories: int | None) -> MenuItem:
+    """Sets (or with None, clears) a dish's estimated kcal per plate.
+
+    Calorie intake is worked out from the dish's current figure, so this also changes the
+    totals students see for meals they've already paid for.
+    """
+    if calories is not None and not 0 <= calories <= MAX_CALORIES:
+        raise MenuError(f'Calories must be between 0 and {MAX_CALORIES:,} kcal.')
+    item = MenuItem.objects.filter(pk=item_id).first()
+    if item is None:
+        raise MenuError('Dish not found.')
+    item.calories = calories
+    item.save(update_fields=['calories'])
+    return item
+
+
+def attach_stock_photo(item: MenuItem, slug: str) -> None:
+    """Copies a bundled photo into the dish's image (media/dishes/) and records its credit."""
+    photo = BY_SLUG[slug]
+    item.image_credit = photo.credit_line
+    item.image_source_url = photo.source
+    with open(STATIC_DIR / photo.static_path, 'rb') as fh:
+        item.image.save(f'{slug}.jpg', File(fh))  # also saves the credit fields
+
+
+#: Uploaded photos are scaled down to fit in this many pixels, so menu pages stay light.
+MAX_PHOTO_SIDE = 1200
+
+
+def attach_uploaded_photo(item: MenuItem, upload) -> None:
+    """Saves an admin's photo as a JPEG no larger than MAX_PHOTO_SIDE, without its metadata."""
+    upload.seek(0)
+    with Image.open(upload) as im:
+        im = ImageOps.exif_transpose(im)  # phone photos store rotation in EXIF
+        if im.mode in ('RGBA', 'LA', 'P'):
+            im = im.convert('RGBA')
+            background = Image.new('RGB', im.size, 'white')
+            background.paste(im, mask=im.getchannel('A'))
+            im = background
+        else:
+            im = im.convert('RGB')
+        im.thumbnail((MAX_PHOTO_SIDE, MAX_PHOTO_SIDE))
+        out = BytesIO()
+        im.save(out, 'JPEG', quality=85, optimize=True, progressive=True)
+    item.image_credit = ''
+    item.image_source_url = ''
+    item.image.save('photo.jpg', ContentFile(out.getvalue()))
 
 
 @transaction.atomic

@@ -7,7 +7,10 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from menu import calendar
+from menu.dish_calories import calories_for_name
+from menu.dish_photos import photo_for_name
 from menu.models import DailyMenu, DailyMenuItem, MealType, MenuItem
+from menu.services import attach_stock_photo
 
 SEED_ITEMS = [
     ('Paratha with Dal', 'Two parathas with yellow lentils', 40, 'breakfast'),
@@ -26,8 +29,8 @@ SEED_ITEMS = [
     ('Rice with Beef Bhuna', 'Plain rice, slow-cooked beef bhuna', 145, 'lunch'),
     ('Shorshe Ilish with Rice', 'Hilsa in mustard gravy, plain rice', 220, 'lunch'),
     ('Chicken Fried Rice', 'Fried rice with chicken and vegetables', 125, 'lunch'),
-    ('Singara', 'Potato-filled pastry', 10, 'snack'),
-    ('Milk Tea', 'Hot milk tea', 15, 'snack'),
+    ('Singara', 'Potato-filled pastry', 10, 'breakfast'),
+    ('Milk Tea', 'Hot milk tea', 15, 'breakfast'),
 ]
 
 BREAKFAST_ROTATION = [
@@ -59,17 +62,26 @@ def seed_demo_menu():
       the 2 after that      -> drafts
       the rest              -> empty, ready to plan
     """
+    from payments.models import Payment  # payments point at reservations
     from reservations.models import Reservation  # reservations point at menu dishes
 
+    Payment.objects.all().delete()
     Reservation.objects.all().delete()
     DailyMenuItem.objects.all().delete()
     DailyMenu.objects.all().delete()
+    for old in MenuItem.objects.exclude(image=''):
+        old.image.delete(save=False)  # don't leave old photo files behind in media/
     MenuItem.objects.all().delete()
 
     by_name = {
-        name: MenuItem.objects.create(name=name, description=desc, price=Decimal(price), category=cat)
+        name: MenuItem.objects.create(name=name, description=desc, price=Decimal(price), category=cat,
+                                 calories=calories_for_name(name))
         for name, desc, price, cat in SEED_ITEMS
     }
+    for item in by_name.values():  # every demo dish has a bundled photo
+        photo = photo_for_name(item.name)
+        if photo:
+            attach_stock_photo(item, photo.slug)
 
     def add_menu(day, meal_type, is_published, dishes):
         menu = DailyMenu.objects.create(date=day, meal_type=meal_type, is_published=is_published)

@@ -187,16 +187,6 @@ img { display: block; max-width: 100%; }
 select.input { padding-right: 2rem; appearance: none; background: no-repeat right 0.625rem center / 1rem
   url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23667' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
 
-/* Tabs: two radios styled as a segmented control. */
-.tabs { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: var(--radius); background: var(--muted); }
-.tab { position: relative; display: flex; align-items: center; justify-content: center; height: 1.875rem; border-radius: calc(var(--radius) * 0.8);
-  font-size: 0.875rem; font-weight: 500; color: var(--muted-foreground); cursor: pointer; }
-.tab input { position: absolute; opacity: 0; pointer-events: none; }
-.tab:has(input:checked) { background: var(--card); color: var(--foreground); box-shadow: 0 1px 3px rgb(0 0 0 / .1); }
-.tab:has(input:focus-visible) { outline: 3px solid color-mix(in oklab, var(--ring) 50%, transparent); }
-.add-form:has(input[value="new"]:checked) .mode-existing,
-.add-form:has(input[value="existing"]:checked) .mode-new { display: none; }
-
 /* ---------- Card ---------- */
 .card { background: var(--card); color: var(--foreground); border-radius: calc(var(--radius) * 1.4);
   box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent); display: flex; flex-direction: column; gap: 1.5rem; padding: 1.5rem 0; }
@@ -290,6 +280,44 @@ body.app { background: color-mix(in oklab, var(--muted) 40%, var(--background));
   border-radius: calc(var(--radius) * 0.6); font-size: 0.75rem; color: var(--muted-foreground); }
 .theme-switch button:hover { color: var(--foreground); }
 .theme-switch button[aria-pressed="true"] { background: var(--card); color: var(--foreground); box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
+/* Notification tray (the bell), next to the account menu. */
+.notif-tray { position: relative; margin-left: auto; }
+.notif-tray + .account-menu { margin-left: 0; }
+.notif-tray summary { list-style: none; position: relative; }
+.notif-tray summary::-webkit-details-marker { display: none; }
+.notif-tray[open] summary { background: rgb(255 255 255 / .15); }
+.notif-count { position: absolute; top: 0.125rem; right: 0.125rem; min-width: 1rem; height: 1rem; padding: 0 0.25rem;
+  display: grid; place-items: center; border-radius: 999px; background: var(--pink); color: var(--pink-foreground);
+  font-size: 0.625rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--header); }
+.notif-panel { width: min(22rem, calc(100vw - 1.5rem)); padding: 0; overflow: hidden; }
+.notif-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.625rem 0.875rem;
+  border-bottom: 1px solid var(--border); font-size: 0.875rem; }
+.notif-read-all { font-size: 0.75rem; color: var(--teal-text); }
+.notif-list { max-height: min(26rem, 70svh); overflow-y: auto; }
+.notif-list li + li { border-top: 1px solid var(--border); }
+.notif-item { display: flex; align-items: flex-start; gap: 0.625rem; width: 100%; padding: 0.75rem 0.875rem; text-align: left; }
+.notif-item:hover, .notif-item:focus-visible { background: var(--accent); outline: none; }
+.notif-item.is-unread { background: color-mix(in oklab, var(--teal-soft) 55%, transparent); }
+.notif-item.is-unread:hover, .notif-item.is-unread:focus-visible { background: var(--teal-soft); }
+.notif-icon { display: grid; place-items: center; width: 2rem; height: 2rem; flex-shrink: 0; border-radius: 999px; }
+.notif-icon-calorie_limit { background: var(--marigold-soft); color: var(--marigold-ink); }
+.notif-icon-payment_due { background: var(--cobalt-soft); color: var(--cobalt-ink); }
+.notif-text { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; flex: 1; }
+.notif-title { font-size: 0.875rem; font-weight: 500; line-height: 1.3; }
+.notif-item:not(.is-unread) .notif-title { font-weight: 400; }
+.notif-body { font-size: 0.8125rem; line-height: 1.35; color: var(--muted-foreground); }
+.notif-time { font-size: 0.75rem; color: var(--muted-foreground); }
+.notif-dot { width: 0.5rem; height: 0.5rem; margin-top: 0.375rem; flex-shrink: 0; border-radius: 999px; background: var(--pink); }
+.notif-empty { padding: 1.5rem 1rem; text-align: center; font-size: 0.875rem; color: var(--muted-foreground); }
+@media (max-width: 639px) {
+  /* Phones: the nav and bell need the room, so the logo shows without its name, and the tray spans the screen. */
+  .admin-header-inner .brand-name { display: none; }
+  .admin-header-inner { gap: 0.5rem; }
+  /* Four admin links: tighter, and scrollable sideways if a narrow phone still can't fit them. */
+  .admin-nav { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .admin-nav .nav-link { padding: 0.375rem 0.5rem; }
+  .notif-panel { position: fixed; top: 3.75rem; left: 0.75rem; right: 0.75rem; width: auto; }
+}
 .admin-main { width: 100%; max-width: 72rem; margin: 0 auto; flex: 1; padding: 2rem 1rem; }
 
 /* ---------- Weekly menu ---------- */
@@ -369,15 +397,29 @@ body.app { background: color-mix(in oklab, var(--muted) 40%, var(--background));
 
 /* Dish cards. */
 .dish-grid { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
-.dish-card { display: flex; flex-direction: column; justify-content: space-between; gap: 0.75rem; padding: 1rem;
-  background: var(--card); border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.4); min-width: 0; }
-.dish-card-body { display: flex; flex-direction: column; gap: 0.25rem; }
+.dish-card { display: flex; flex-direction: column; gap: 0.75rem; background: var(--card); border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 1.4); min-width: 0; overflow: hidden; }
+/* Photo across the top of the card at a fixed height, cropped to fill; dishes without one get a
+   tinted panel with the meal's icon, so every card in the grid has the same shape. */
+.dish-card-media { position: relative; margin: 0; height: 11rem; flex-shrink: 0; overflow: hidden; background: var(--muted); }
+.dish-card-media > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.dish-card-placeholder { display: grid; place-items: center; height: 100%; color: var(--teal-text);
+  background: linear-gradient(135deg, var(--teal-soft), var(--muted)); }
+.dish-card-placeholder .icon { width: 2.5rem; height: 2.5rem; opacity: 0.6; }
+.dish-card-flag { position: absolute; top: 0.625rem; left: 0.625rem; background: rgb(0 0 0 / 0.7); color: #fff; }
+.dish-card-body { display: flex; flex-direction: column; gap: 0.25rem; flex: 1; padding: 0 1rem; }
 .dish-card-top { display: flex; align-items: baseline; gap: 0.75rem; }
 .dish-card-name { font-size: 1rem; font-weight: 600; line-height: 1.35; }
 .dish-card-price { margin-left: auto; flex-shrink: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 .dish-card-price s { font-weight: 400; font-size: 0.8rem; }
-.dish-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
-.dish-card.is-sold-out { opacity: 0.65; }
+.dish-card-kcal { display: flex; align-items: center; gap: 0.25rem; margin-top: 0.125rem; font-size: 0.8125rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.dish-card-kcal .icon { width: 0.875rem; height: 0.875rem; color: var(--marigold-ink); }
+.dish-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0 1rem 1rem; }
+.photo-credits { font-size: 0.75rem; color: var(--muted-foreground); }
+.photo-credits summary { cursor: pointer; width: fit-content; }
+.photo-credits ul { margin-top: 0.5rem; display: flex; flex-direction: column; gap: 0.125rem; }
+.dish-card.is-sold-out .dish-card-media img { filter: grayscale(1); }
+.dish-card.is-sold-out .dish-card-body, .dish-card.is-sold-out .dish-card-foot { opacity: 0.65; }
 .low-stock { color: var(--marigold-ink); font-weight: 500; }
 .reserve-total { display: flex; justify-content: space-between; align-items: baseline; padding-top: 0.75rem; border-top: 1px solid var(--border); font-size: 0.875rem; }
 .reserve-total strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
@@ -404,7 +446,261 @@ body.app { background: color-mix(in oklab, var(--muted) 40%, var(--background));
 .signed-in-as { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.625rem 0.75rem;
   border: 1px solid var(--border); border-radius: var(--radius); background: var(--muted); }
 
+/* ---------- Admin: add-to-meal dialog ---------- */
+.dialog-wide { max-width: 38rem; }
+.dialog-wide .dialog-body { gap: 1.25rem; padding: 1.5rem; }
+.dialog-wide .dialog-footer { margin: 0.25rem -1.5rem -1.5rem; padding: 1rem 1.5rem; }
+.dialog-title-lg { font-size: 1.25rem; font-weight: 600; }
+.field-label-lg { font-size: 1rem; font-weight: 600; }
+
+/* The dish dropdown is the main control: tall, large text, clear focus. */
+.dish-select { height: 3.25rem; padding: 0 2.5rem 0 0.875rem; font-size: 1rem; font-weight: 500;
+  border-width: 2px; border-color: color-mix(in oklab, var(--teal-text) 45%, var(--input)); background-color: var(--card); }
+.dish-select:hover { border-color: var(--teal-text); }
+
+/* Browsers with the customisable <select> get a styled, roomy list: one row per dish,
+   price on the right, the selected dish highlighted. Others keep the native dropdown above. */
+@supports (appearance: base-select) {
+  /* select.input sets appearance: none, so these need the same or higher specificity. */
+  select.dish-select, select.dish-select::picker(select) { appearance: base-select; }
+  select.dish-select { display: flex; align-items: center; background-image: none; }
+  .dish-select::picker-icon { color: var(--teal-text); transition: rotate .15s; }
+  .dish-select:open::picker-icon { rotate: 180deg; }
+  .dish-select .opt-sep { display: none; }
+  .dish-select::picker(select) {
+    margin-top: 0.375rem; padding: 0.375rem; max-height: min(24rem, 60svh); overflow-y: auto;
+    border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--foreground);
+    box-shadow: 0 16px 40px rgb(0 0 0 / .18);
+  }
+  .dish-select optgroup { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+    color: var(--muted-foreground); padding: 0.5rem 0.5rem 0.25rem; }
+  .dish-select option { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; padding: 0 0.75rem;
+    border-radius: calc(var(--radius) * 0.8); font-size: 1rem; font-weight: 500; text-transform: none; letter-spacing: 0;
+    color: var(--foreground); cursor: pointer; }
+  .dish-select > option[value=""] { color: var(--muted-foreground); font-weight: 400; } /* "Choose a dish" */
+  .dish-select option:hover, .dish-select option:focus-visible { background: var(--accent); outline: none; }
+  .dish-select option:checked { background: var(--teal-soft); color: var(--teal-text); font-weight: 600; }
+  .dish-select option:disabled { opacity: 0.5; cursor: not-allowed; }
+  .dish-select option::checkmark { order: 3; color: var(--teal-text); }
+  .dish-select .opt-meta { margin-left: auto; color: var(--muted-foreground); font-weight: 500; font-variant-numeric: tabular-nums; }
+  .dish-select option:checked .opt-meta { color: inherit; }
+}
+
+/* ---------- Admin: Dishes page ---------- */
+/* Breakfast / Lunch choice in the add form: two large radio buttons side by side. */
+fieldset.field { border: 0; padding: 0; min-width: 0; }
+fieldset.field > legend { padding: 0; margin-bottom: 0.5rem; }
+.segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.segmented-option { position: relative; display: flex; align-items: center; justify-content: center; gap: 0.5rem; height: 2.75rem;
+  border: 1px solid var(--input); border-radius: calc(var(--radius) * 0.8); font-size: 0.95rem; font-weight: 500;
+  color: var(--muted-foreground); cursor: pointer; transition: border-color .15s, background-color .15s; }
+.segmented-option input { position: absolute; opacity: 0; pointer-events: none; }
+.segmented-option:hover { border-color: var(--teal-text); color: var(--foreground); }
+.segmented-option:has(input:checked) { border-color: var(--primary); background: var(--teal-soft); color: var(--teal-text); font-weight: 600; }
+.segmented-option:has(input:focus-visible) { outline: 3px solid color-mix(in oklab, var(--ring) 50%, transparent); }
+.field[data-invalid] .segmented-option { border-color: var(--destructive); }
+
+/* Photo library picker: a small scrolling grid of radio tiles (no JavaScript). */
+.photo-picker-hint { margin-top: -0.25rem; }
+.photo-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; max-height: 15rem; overflow-y: auto;
+  overscroll-behavior: contain; padding: 0.25rem; margin: -0.25rem; }
+.photo-option { position: relative; display: flex; flex-direction: column; gap: 0.25rem; cursor: pointer; min-width: 0; }
+.photo-option input { position: absolute; opacity: 0; pointer-events: none; }
+.photo-option img, .photo-option-blank { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: calc(var(--radius) * 0.6);
+  border: 2px solid transparent; background: var(--muted); }
+.photo-option-blank { display: grid; place-items: center; color: var(--muted-foreground); border-color: var(--input); border-style: dashed; }
+.photo-option-label { font-size: 0.75rem; line-height: 1.2; color: var(--muted-foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.photo-option:hover img, .photo-option:hover .photo-option-blank { border-color: var(--teal-text); }
+.photo-option:has(input:checked) img, .photo-option:has(input:checked) .photo-option-blank { border-color: var(--primary); border-style: solid; }
+.photo-option:has(input:checked) .photo-option-label { color: var(--teal-text); font-weight: 600; }
+.photo-option:has(input:focus-visible) img, .photo-option:has(input:focus-visible) .photo-option-blank {
+  outline: 3px solid color-mix(in oklab, var(--ring) 50%, transparent); }
+.input-file { height: auto; padding: 0.4rem 0.5rem; font-size: 0.875rem; }
+.input-file::file-selector-button { margin-right: 0.75rem; padding: 0.25rem 0.75rem; border: 1px solid var(--input); border-radius: calc(var(--radius) * 0.6);
+  background: var(--muted); color: var(--foreground); font: inherit; cursor: pointer; }
+
+.dishes-layout { display: grid; gap: 1.5rem; align-items: start; }
+@media (min-width: 900px) {
+  .dishes-layout { grid-template-columns: 22rem minmax(0, 1fr); }
+}
+/* Keep the form in view while scrolling, but only when the whole card fits on screen. */
+@media (min-width: 900px) and (min-height: 60rem) {
+  .dish-form-card { position: sticky; top: 1rem; }
+}
+.catalog { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+.catalog-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+/* The list scrolls on its own, so the page (and the add form) stay put. */
+.catalog-list { display: flex; flex-direction: column; gap: 1px; background: var(--border); border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 1.4); overflow-y: auto; overscroll-behavior: contain;
+  max-height: max(18rem, calc(100svh - 17.5rem)); scrollbar-width: thin; }
+.catalog-list:focus-visible { outline: 3px solid color-mix(in oklab, var(--ring) 50%, transparent); }
+/* Rows sit on the list's border colour with a 1px gap, so the separators stay right when the filter hides rows. */
+.catalog-row { display: flex; align-items: center; gap: 0.625rem; padding: 0.625rem 1rem; min-height: 3rem; flex-shrink: 0;
+  background: var(--card); }
+.catalog-empty { padding: 1.5rem 1rem; text-align: center; font-size: 0.875rem; color: var(--muted-foreground); background: var(--card); display: none; }
+
+/* Breakfast / Lunch / All filter. */
+.catalog-head { flex-wrap: wrap; align-items: center; }
+.catalog-filter { display: inline-flex; gap: 3px; padding: 3px; border-radius: var(--radius); background: var(--muted); }
+.catalog-filter-tab { position: relative; display: inline-flex; align-items: center; gap: 0.375rem; height: 2rem; padding: 0 0.75rem;
+  border-radius: calc(var(--radius) * 0.8); font-size: 0.875rem; font-weight: 500; color: var(--muted-foreground); cursor: pointer; }
+.catalog-filter-tab input { position: absolute; opacity: 0; pointer-events: none; }
+.catalog-filter-tab:hover { color: var(--foreground); }
+.catalog-filter-tab:has(input:checked) { background: var(--card); color: var(--foreground); box-shadow: 0 1px 3px rgb(0 0 0 / .1); }
+.catalog-filter-tab:has(input:focus-visible) { outline: 3px solid color-mix(in oklab, var(--ring) 50%, transparent); }
+.catalog-filter-count { font-size: 0.75rem; font-variant-numeric: tabular-nums; color: var(--muted-foreground); }
+.catalog:has(input[value="breakfast"]:checked) .catalog-row:not([data-category="breakfast"]),
+.catalog:has(input[value="lunch"]:checked) .catalog-row:not([data-category="lunch"]) { display: none; }
+.catalog:has(input[value="breakfast"]:checked) [data-empty-for="breakfast"],
+.catalog:has(input[value="lunch"]:checked) [data-empty-for="lunch"] { display: block; }
+.catalog-row.is-new { background: var(--parrot-soft); }
+.catalog-name { font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
+.catalog-kcal { margin-left: auto; flex-shrink: 0; font-size: 0.8125rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.catalog-kcal + .catalog-price { margin-left: 0.5rem; }
+.catalog-price { margin-left: auto; flex-shrink: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* ---------- Pagination ---------- */
+.section-count { margin-left: 0.25rem; font-weight: 500; letter-spacing: 0; color: var(--muted-foreground); opacity: 0.8; }
+.pagination { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.pagination-status { font-size: 0.875rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.pagination [aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
+
+/* ---------- Pickup codes ---------- */
+.btn-lg { height: 2.75rem; padding: 0 1.25rem; font-size: 1rem; }
+/* Student side: the code on a paid reservation, big enough to read across the counter. */
+.pickup-code { display: inline-flex; flex-direction: column; align-items: flex-start; padding: 0.25rem 0.625rem;
+  border: 1px dashed color-mix(in oklab, var(--teal-text) 50%, transparent); border-radius: calc(var(--radius) * 0.8); background: var(--teal-soft); }
+.pickup-code-label { font-size: 0.6875rem; font-weight: 500; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: 0.04em; }
+.pickup-code-digits { font-size: 1.125rem; font-weight: 700; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; color: var(--teal-text); }
+/* Admin side: the counter. */
+.pickup-tally { display: flex; gap: 1rem; font-size: 0.875rem; color: var(--muted-foreground); }
+.pickup-tally strong { color: var(--foreground); font-size: 1rem; }
+.pickup-form { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.pickup-input { flex: 1 1 12rem; max-width: 16rem; height: 2.75rem; font-size: 1.5rem; font-weight: 600; letter-spacing: 0.15em;
+  font-variant-numeric: tabular-nums; text-align: center; }
+.pickup-error { margin-top: 0.75rem; }
+.pickup-order.is-ready { box-shadow: 0 0 0 2px var(--parrot); }
+.pickup-dish { font-size: 1.5rem; line-height: 1.25; font-weight: 600; }
+.pickup-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.pickup-actions .btn-publish { flex: 1 1 12rem; }
+
+/* ---------- Admin accounts ---------- */
+.bar-chart-money { padding-left: 3.75rem; }
+.stat-grid.stat-grid-wide { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); align-items: stretch; }
+.change-up { color: var(--parrot-ink); font-weight: 600; }
+.change-down { color: var(--destructive); font-weight: 600; }
+.card-grid { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); align-items: start; }
+.table-scroll { overflow-x: auto; }
+.table-scroll .table { min-width: 36rem; }
+.table-icon { display: inline-flex; align-items: center; gap: 0.375rem; }
+.table-icon .icon { color: var(--muted-foreground); }
+.nowrap { white-space: nowrap; }
+.rank-list { padding: 0; margin: 0; list-style: none; display: flex; flex-direction: column; gap: 0.875rem; }
+.rank-list li { display: flex; flex-direction: column; gap: 0.25rem; }
+.rank-top { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; font-size: 0.875rem; }
+.rank-name { font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
+.rank-value { flex-shrink: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rank-track { height: 0.375rem; border-radius: 999px; background: var(--muted); overflow: hidden; }
+.rank-track span { display: block; height: 100%; border-radius: inherit; background: var(--teal); }
+.rank-meta { font-size: 0.75rem; color: var(--muted-foreground); }
+.status-list { display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.875rem; }
+.status-list li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+
+/* ---------- Student profile: calorie intake ---------- */
+.tabular { font-variant-numeric: tabular-nums; }
+.stat-grid { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); align-items: start; }
+.stat-tile { gap: 0.5rem; padding: 1.25rem; }
+.stat-label { font-size: 0.875rem; font-weight: 500; color: var(--muted-foreground); }
+.stat-value { font-size: 1.875rem; line-height: 2.25rem; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.stat-note { font-size: 0.8125rem; color: var(--muted-foreground); }
+.stat-split { display: flex; flex-direction: column; gap: 0.25rem; margin-top: 0.25rem; padding-top: 0.625rem;
+  border-top: 1px solid var(--border); font-size: 0.875rem; }
+.stat-split li { display: flex; align-items: center; gap: 0.375rem; }
+.stat-split .icon { color: var(--muted-foreground); }
+.meter { height: 0.5rem; border-radius: 999px; background: var(--muted); overflow: hidden; }
+.meter-fill { display: block; height: 100%; border-radius: inherit; background: var(--teal); }
+.meter.is-over .meter-fill { background: var(--marigold); }
+.over-limit { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--marigold-ink); font-weight: 500; }
+.over-limit .icon { width: 0.875rem; height: 0.875rem; }
+
+/* Bar chart in plain HTML: gridlines and bars are positioned by percentage of the scale. */
+.bar-chart { display: flex; flex-direction: column; gap: 0.5rem; padding: 1.5rem 0 0 2.75rem; }
+.bar-plot { position: relative; height: 13rem; }
+.bar-grid { position: absolute; left: 0; right: 0; border-top: 1px solid var(--border); }
+.bar-grid span { position: absolute; right: calc(100% + 0.5rem); top: 0; translate: 0 -50%; font-size: 0.75rem;
+  color: var(--muted-foreground); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bar-ref { position: absolute; left: 0; right: 0; z-index: 1; border-top: 2px dashed color-mix(in oklab, var(--foreground) 55%, transparent); pointer-events: none; }
+.bar-ref span { position: absolute; left: 0; bottom: 0.25rem; padding: 0 0.25rem; border-radius: 4px; background: var(--card);
+  font-size: 0.75rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.bar-cols, .bar-axis { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; }
+.bar-cols { position: absolute; inset: 0; }
+.bar-col { position: relative; display: flex; align-items: flex-end; justify-content: center; height: 100%;
+  border-radius: 4px; outline: none; cursor: default; }
+.bar-col:focus-visible { box-shadow: 0 0 0 2px var(--ring); }
+.bar-fill { position: relative; width: min(2.5rem, 72%); background: var(--teal); border-radius: 4px 4px 0 0; transition: filter 0.15s; }
+.bar-col.is-over .bar-fill { background: var(--marigold); }
+.bar-col:hover .bar-fill, .bar-col:focus-visible .bar-fill { filter: brightness(1.12); }
+.bar-value { position: absolute; bottom: calc(100% + 0.25rem); left: 50%; translate: -50% 0; font-size: 0.75rem; font-weight: 600;
+  white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bar-tip { display: none; position: absolute; z-index: 2; bottom: calc(100% + 0.375rem); left: 50%; translate: -50% 0;
+  flex-direction: column; gap: 0.125rem; min-width: 9rem; padding: 0.5rem 0.625rem; border-radius: var(--radius);
+  background: var(--card); border: 1px solid var(--border); box-shadow: 0 4px 12px rgb(0 0 0 / .12);
+  font-size: 0.75rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bar-tip-row { display: flex; justify-content: space-between; gap: 1rem; color: var(--muted-foreground); }
+.bar-tip-row span { color: var(--foreground); }
+.bar-col:hover .bar-tip, .bar-col:focus-visible .bar-tip { display: flex; }
+.bar-col:hover .bar-value, .bar-col:focus-visible .bar-value { visibility: hidden; }
+/* Near the edges the tooltip lines up with the bar instead of centring, so it stays inside the card. */
+.bar-col:nth-child(-n+3) .bar-tip { left: 0; translate: 0 0; }
+.bar-col:nth-last-child(-n+3) .bar-tip { left: auto; right: 0; translate: 0 0; }
+.bar-col:last-child .bar-value { left: auto; right: 0; translate: 0 0; }
+.bar-empty { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.bar-axis { font-size: 0.75rem; text-align: center; }
+/* Labels may be wider than their column (sparse labels on long periods): centred, they spill evenly. */
+.bar-axis li { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.bar-axis li span { white-space: nowrap; }
+.bar-axis .is-today { font-weight: 600; }
+@media (max-width: 639px) { .bar-axis .is-alt-label span { visibility: hidden; } }  /* phones: half the date labels */
+.chart-footnote { margin-top: 0.75rem; }
+.chart-table { margin-top: 1rem; }
+.chart-table summary { width: fit-content; cursor: pointer; font-size: 0.8125rem; color: var(--muted-foreground); }
+.table { width: 100%; margin-top: 0.75rem; border-collapse: collapse; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.table th, .table td { padding: 0.5rem 0.25rem; border-bottom: 1px solid var(--border); text-align: left; }
+.table thead th { font-size: 0.8125rem; font-weight: 500; color: var(--muted-foreground); }
+.table tbody th { font-weight: 500; }
+.table .num { text-align: right; }
+
+.profile-grid { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); align-items: start; }
+.details-list { display: flex; flex-direction: column; gap: 0.625rem; font-size: 0.875rem; }
+.details-list div { display: flex; justify-content: space-between; gap: 1rem; }
+.details-list dt { color: var(--muted-foreground); }
+.details-list dd { font-weight: 500; text-align: right; }
+
 /* Phone-width visibility helpers. Last in the file so they beat component display rules (e.g. .badge). */
 @media (max-width: 639px) {
   .hide-mobile { display: none !important; }
 }
+
+/* --- Admin: donation menu (today and tomorrow) ------------------------------------------- */
+.donation-days { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); align-items: start; }
+.donation-day-head { display: flex; flex-direction: row; align-items: flex-start; justify-content: space-between; gap: 0.5rem; }
+.donation-day.is-draft { background: color-mix(in oklab, var(--marigold-soft) 35%, var(--card)); }
+
+/* --- Admin: users ------------------------------------------------------------------------ */
+/* Show only the fields for the chosen type of user (the radio buttons in .segmented). */
+.user-form:has(input[name="kind"][value="admin"]:checked) .for-organization,
+.user-form:has(input[name="kind"][value="organization"]:checked) .for-admin { display: none; }
+.user-created { border-color: color-mix(in oklab, var(--teal-text) 40%, var(--border)); }
+.generated-password { font-family: ui-monospace, monospace; font-size: 1rem; padding: 0.125rem 0.375rem; border-radius: 0.375rem;
+  background: var(--muted); user-select: all; }
+tr.is-new td { background: color-mix(in oklab, var(--teal-soft) 60%, transparent); }
+/* Grid items default to min-width: auto, so a wide table would stretch the page on phones. */
+.dishes-layout > * { min-width: 0; }
+
+/* --- Dishes: edit calories ---------------------------------------------------------------- */
+.btn-icon-sm { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 2rem; height: 2rem;
+  border: 1px solid transparent; border-radius: 0.5rem; background: transparent; color: var(--muted-foreground); cursor: pointer; }
+.btn-icon-sm .icon { width: 1rem; height: 1rem; }
+.btn-icon-sm:hover { border-color: var(--border); background: var(--muted); color: var(--foreground); }
+.btn-icon-sm:focus-visible { outline: 3px solid color-mix(in oklab, var(--ring) 50%, transparent); }
+.catalog-kcal.is-missing { font-style: italic; opacity: 0.75; }

@@ -20,7 +20,7 @@
         <input type="hidden" name="step" value="id">
         {% include "web/partials/text_field.html" with field=id_form.student_id label="Student ID" inputmode="numeric" autocomplete="username" placeholder="243014129" %}
         <button type="submit" class="btn btn-primary btn-xl" data-pending-label="Checking…">Continue</button>
-        <p class="text-sm muted text-center">Cafeteria staff? <a class="link" href="{% url 'web:login' %}">Sign in with your email</a></p>
+        <p class="text-sm muted text-center">Cafeteria staff or partner organization? <a class="link" href="{% url 'web:login' %}">Sign in with your email</a></p>
       </form>
     </div>
 

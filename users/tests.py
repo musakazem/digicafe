@@ -7,7 +7,7 @@ from .models import AdminProfile, EnrolledStudent, StudentProfile, User
 SIGNUP = {
     'full_name': 'Nusrat Jahan',
     'email': 'Nusrat@ULAB.edu.bd',
-    'employee_id': 'EMP-1042',
+    'faculty_id': 'FAC-1042',
     'department': 'Cafeteria',
     'password': 'lentil-soup-42',
 }
@@ -30,7 +30,7 @@ class SignupTests(APITestCase):
 
         user = User.objects.get(email='nusrat@ulab.edu.bd')
         self.assertTrue(user.check_password('lentil-soup-42'))
-        self.assertEqual(user.admin_profile.employee_id, 'EMP-1042')
+        self.assertEqual(user.admin_profile.faculty_id, 'FAC-1042')
 
     def test_department_is_optional(self):
         data = {**SIGNUP}
@@ -40,15 +40,15 @@ class SignupTests(APITestCase):
 
     def test_rejects_duplicate_email_case_insensitively(self):
         self.client.post(self.url, SIGNUP, format='json')
-        res = self.client.post(self.url, {**SIGNUP, 'email': 'nusrat@ulab.edu.bd', 'employee_id': 'EMP-2'}, format='json')
+        res = self.client.post(self.url, {**SIGNUP, 'email': 'nusrat@ulab.edu.bd', 'faculty_id': 'FAC-2'}, format='json')
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('email', res.data)
 
-    def test_rejects_duplicate_employee_id(self):
+    def test_rejects_duplicate_faculty_id(self):
         self.client.post(self.url, SIGNUP, format='json')
         res = self.client.post(self.url, {**SIGNUP, 'email': 'other@ulab.edu.bd'}, format='json')
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn('employee_id', res.data)
+        self.assertIn('faculty_id', res.data)
 
     def test_rejects_weak_password(self):
         res = self.client.post(self.url, {**SIGNUP, 'password': '12345678'}, format='json')
@@ -59,7 +59,7 @@ class SignupTests(APITestCase):
     def test_requires_fields(self):
         res = self.client.post(self.url, {}, format='json')
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
-        for field in ['full_name', 'email', 'employee_id', 'password']:
+        for field in ['full_name', 'email', 'faculty_id', 'password']:
             self.assertIn(field, res.data)
 
 
@@ -128,13 +128,14 @@ class StudentRosterTests(APITestCase):
         from .roster import DEMO_STUDENTS, seed_students
         from .services import set_up_student_account
 
-        self.assertEqual(seed_students(), (20, 0))
-        self.assertEqual(EnrolledStudent.objects.count(), 20)
-        self.assertEqual(len({sid for sid, _ in DEMO_STUDENTS}), 20)
+        total = len(DEMO_STUDENTS)
+        self.assertEqual(seed_students(), (total, 0))
+        self.assertEqual(EnrolledStudent.objects.count(), total)
+        self.assertEqual(len({sid for sid, _ in DEMO_STUDENTS}), total)  # no duplicate IDs
         entry = EnrolledStudent.objects.get(student_id='243014007')
         self.assertEqual((entry.enrolment_year, entry.enrolment_semester), (2024, 3))
         set_up_student_account(entry, 'lentil-soup-42')
-        self.assertEqual(seed_students(), (0, 20))
+        self.assertEqual(seed_students(), (0, total))
         self.assertTrue(StudentProfile.objects.filter(student_id='243014007').exists())
 
     def test_student_id_format(self):
