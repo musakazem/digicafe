@@ -1,6 +1,6 @@
 # DigiCafe API Service
 
-Django REST API for DigiCafe. It uses SQLite for now and JWT for authentication.
+Django web app for DigiCafe: server-rendered templates with session login. It uses SQLite for now.
 
 ## Requirements
 
@@ -49,24 +49,9 @@ source .venv/bin/activate
 python manage.py runserver
 ```
 
-The API runs at **http://localhost:8000**. The Django admin is at http://localhost:8000/admin/.
+The site runs at **http://localhost:8000/web/**. The Django admin is at http://localhost:8000/admin/.
 
-To use a different port, run e.g. `python manage.py runserver 8080`, and update
-`VITE_API_URL` in the frontend's `.env` to match.
-
-## API endpoints
-
-All request and response bodies are JSON with `snake_case` field names.
-
-| Method | Path | Auth | What it does |
-|---|---|---|---|
-| POST | `/api/auth/signup/` | none | Create an admin account (not used by the frontend). Body: `full_name`, `email`, `faculty_id`, `department` (optional), `password`. Returns `user`, `access`, `refresh`. |
-| POST | `/api/auth/login/` | none | Body: `email`, `password`. Returns `user`, `access`, `refresh`. |
-| POST | `/api/auth/token/refresh/` | none | Body: `refresh`. Returns a new `access` token. |
-| GET | `/api/auth/me/` | Bearer token | The signed-in user. |
-
-Send the access token as `Authorization: Bearer <access>`. Access tokens last 30 minutes,
-refresh tokens 7 days.
+To use a different port, run e.g. `python manage.py runserver 8080`.
 
 ## Web frontend
 
@@ -343,7 +328,6 @@ python manage.py test
 | `DJANGO_SECRET_KEY` | Secret used for signing (keep private) | random string |
 | `DJANGO_DEBUG` | Show detailed error pages | `True` in development |
 | `DJANGO_ALLOWED_HOSTS` | Hostnames the server answers to, comma-separated | `localhost,127.0.0.1` |
-| `CORS_ALLOWED_ORIGINS` | Frontend addresses allowed to call the API, comma-separated | `http://localhost:3000,http://127.0.0.1:3000` |
 | `BKASH_USERNAME`, `BKASH_PASSWORD`, `BKASH_APP_KEY`, `BKASH_APP_SECRET` | bKash merchant credentials (sandbox ones for development) | from the bKash developer portal |
 | `BKASH_SANDBOX` | Use bKash's sandbox instead of live payments | `True` until you go live |
 | `BKASH_REDIS_URL` | Optional. Shares the bKash grant token between worker processes | `redis://localhost:6379/0` |

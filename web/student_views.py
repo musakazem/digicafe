@@ -3,6 +3,7 @@
 Follows spec Use Case 1 (login, shared with admins), Use Case 3 (browse menu & reserve) and
 Use Case 4 (pay with bKash). The profile page shows the student's details and calorie intake.
 """
+import math
 from datetime import timedelta
 from functools import wraps
 
@@ -342,6 +343,43 @@ def _recent_working_days(count, until):
     return days[::-1]
 
 
+def _pie_point(fraction):
+    """Point on the pie's edge (radius 48 around 50,50 in a 100x100 viewBox), clockwise from 12 o'clock."""
+    angle = 2 * math.pi * fraction - math.pi / 2
+    return 50 + 48 * math.cos(angle), 50 + 48 * math.sin(angle)
+
+
+def _calorie_split(days):
+    """Breakfast and lunch shares of the kcal over these days, with the SVG path of each pie slice.
+
+    Percentages are whole numbers that add up to 100. A meal with 0 kcal gets no slice; if only
+    one meal has calories its slice is the whole circle.
+    """
+    kcal = {value: sum(d.by_meal.get(value, 0) for d in days) for value in MealType.values}
+    total = sum(kcal.values())
+    if not total:
+        return {'total': 0, 'slices': []}
+    slices, start, pct_left = [], 0.0, 100
+    eaten = [v for v in MealType.values if kcal[v]]
+    for i, value in enumerate(eaten):
+        share = kcal[value] / total
+        pct = pct_left if i == len(eaten) - 1 else round(share * 100)
+        pct_left -= pct
+        end = start + share
+        if share >= 1:
+            path = 'M 50 2 A 48 48 0 1 1 49.99 2 Z'
+        else:
+            (x0, y0), (x1, y1) = _pie_point(start), _pie_point(end)
+            large = 1 if share > 0.5 else 0
+            path = f'M 50 50 L {x0:.2f} {y0:.2f} A 48 48 0 {large} 1 {x1:.2f} {y1:.2f} Z'
+        slices.append({
+            'meal': value, 'label': MealType(value).label, 'icon': MEAL_ICONS[value],
+            'kcal': kcal[value], 'pct': pct, 'path': path,
+        })
+        start = end
+    return {'total': total, 'slices': slices}
+
+
 def _meals(day_intake):
     return [
         {'label': label, 'icon': MEAL_ICONS[value], 'kcal': day_intake.by_meal.get(value, 0)}
@@ -403,6 +441,7 @@ def student_profile(request, student):
         'limit_pct': round(limit / scale * 100, 1) if limit else None,
         'upcoming': upcoming,
         'upcoming_total': sum(d.total for d in upcoming),
+        'meal_split': _calorie_split(window),
     }, status=400 if form.errors else 200)
 
 

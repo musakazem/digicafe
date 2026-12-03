@@ -552,6 +552,31 @@ class StudentProfileTests(TestCase):
         self.assertContains(res, '<p class="stat-value">600 kcal</p>', html=False)
         self.assertContains(res, 'On the 2 days you ate at the cafeteria')
 
+    def test_pie_splits_calories_between_breakfast_and_lunch(self, _):
+        # 900 kcal of breakfast (2 parathas) and 750 + 750 of lunch over the window: 900 / 2,400.
+        self.book(self.paratha, WEDNESDAY, 'breakfast', qty=2)
+        self.book(self.biryani, WEDNESDAY, 'lunch')
+        self.book(self.biryani, WEDNESDAY - timedelta(days=1), 'lunch')
+        self.book(self.biryani, WEDNESDAY, 'lunch', status='pending')  # not paid: not counted
+        res = self.client.get(self.url)
+        split = res.context['meal_split']
+        self.assertEqual(split['total'], 2400)
+        self.assertEqual([(s['meal'], s['kcal'], s['pct']) for s in split['slices']],
+                         [('breakfast', 900, 38), ('lunch', 1500, 62)])
+        self.assertContains(res, 'class="pie-slice pie-slice-breakfast"')
+        self.assertContains(res, 'Breakfast: 38%, 900 kcal')
+
+    def test_pie_with_one_meal_is_a_whole_circle(self, _):
+        self.book(self.biryani, WEDNESDAY, 'lunch')
+        split = self.client.get(self.url).context['meal_split']
+        self.assertEqual([(s['meal'], s['pct']) for s in split['slices']], [('lunch', 100)])
+        self.assertTrue(split['slices'][0]['path'].startswith('M 50 2 A'))
+
+    def test_pie_without_meals_shows_a_message(self, _):
+        res = self.client.get(self.url)
+        self.assertNotContains(res, 'class="pie"')
+        self.assertContains(res, 'No paid meals with a calorie figure in the last 30 days.')
+
     def test_upcoming_paid_meals_are_listed_separately(self, _):
         self.book(self.biryani, TOMORROW, 'lunch')
         self.book(self.paratha, TOMORROW, 'breakfast', status='pending')

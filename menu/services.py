@@ -1,4 +1,4 @@
-"""Menu rules, shared by every interface (template views today, DRF endpoints later).
+"""Menu rules, kept out of the views so every page uses the same checks.
 
 Python port of the React app's src/services/menu-service.ts. Functions raise MenuError
 with a message that is safe to show to the admin.

@@ -130,6 +130,59 @@
     </div>
   </section>
 
+  {# --- Breakfast vs lunch share (last 30 days) ------------------------------------------ #}
+  <section class="card" aria-labelledby="split-title">
+    <div class="card-header">
+      <h2 id="split-title" class="card-title text-lg">Breakfast and lunch</h2>
+      <p class="card-description">How your calories from the last {{ average_window }} days split between the two meals.</p>
+    </div>
+    <div class="card-content">
+      {% if meal_split.total %}
+        <div class="pie-layout">
+          {# Each slice can be hovered or focused for its numbers; the legend and table show them too. #}
+          <div class="pie-wrap">
+            <svg class="pie" viewBox="0 0 100 100" role="img"
+                 aria-label="{% for s in meal_split.slices %}{{ s.label }} {{ s.pct }}%, {{ s.kcal|kcal }}{% if not forloop.last %}; {% endif %}{% endfor %}">
+              {% for s in meal_split.slices %}
+                <path class="pie-slice pie-slice-{{ s.meal }}" d="{{ s.path }}" tabindex="0"
+                      aria-label="{{ s.label }}: {{ s.pct }}%, {{ s.kcal|kcal }}"></path>
+              {% endfor %}
+            </svg>
+            {% for s in meal_split.slices %}
+              <span class="pie-tip pie-tip-{{ s.meal }}" role="tooltip">
+                <strong>{{ s.label }} · {{ s.pct }}%</strong>
+                <span>{{ s.kcal|kcal }} of {{ meal_split.total|kcal }}</span>
+              </span>
+            {% endfor %}
+          </div>
+          <ul class="pie-legend">
+            {% for s in meal_split.slices %}
+              <li>
+                <span class="pie-swatch pie-swatch-{{ s.meal }}" aria-hidden="true"></span>
+                <span class="pie-legend-label">{% icon s.icon %} {{ s.label }}</span>
+                <span class="pie-legend-value tabular"><strong>{{ s.pct }}%</strong> <span class="muted">{{ s.kcal|kcal }}</span></span>
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+        <details class="chart-table">
+          <summary>Show as a table</summary>
+          <table class="table">
+            <thead><tr><th scope="col">Meal</th><th scope="col" class="num">kcal</th><th scope="col" class="num">Share</th></tr></thead>
+            <tbody>
+              {% for s in meal_split.slices %}
+                <tr><th scope="row">{{ s.label }}</th><td class="num">{{ s.kcal|kcal }}</td><td class="num">{{ s.pct }}%</td></tr>
+              {% endfor %}
+              <tr><th scope="row">Total</th><td class="num font-semibold">{{ meal_split.total|kcal }}</td><td class="num">100%</td></tr>
+            </tbody>
+          </table>
+        </details>
+      {% else %}
+        <p class="muted text-sm">No paid meals with a calorie figure in the last {{ average_window }} days.</p>
+      {% endif %}
+    </div>
+  </section>
+
   <div class="profile-grid">
     <section class="card" aria-labelledby="limit-title">
       <div class="card-header">

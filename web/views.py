@@ -1,8 +1,7 @@
-"""Template views: the server-rendered equivalent of the React app's pages.
+"""Template views: the server-rendered pages of DigiCafe.
 
-These sit beside the DRF views in users/ rather than replacing them. They use Django's
-session login (a cookie) instead of JWTs, and call the same menu.services functions a
-future DRF menu endpoint would.
+They use Django's session login (a cookie) and keep the business rules in each app's
+services.py, so the views stay thin.
 """
 import math
 from datetime import timedelta
