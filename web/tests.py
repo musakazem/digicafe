@@ -577,13 +577,6 @@ class StudentProfileTests(TestCase):
         self.assertNotContains(res, 'class="pie"')
         self.assertContains(res, 'No paid meals with a calorie figure in the last 30 days.')
 
-    def test_upcoming_paid_meals_are_listed_separately(self, _):
-        self.book(self.biryani, TOMORROW, 'lunch')
-        self.book(self.paratha, TOMORROW, 'breakfast', status='pending')
-        res = self.client.get(self.url)
-        self.assertContains(res, '<p class="stat-value">0 kcal</p>', html=False)  # today
-        self.assertContains(res, '<p class="stat-value">750 kcal</p>', html=False)  # coming up
-
     def test_set_and_clear_daily_limit(self, _):
         self.book(self.biryani, WEDNESDAY, 'lunch')
         res = self.client.post(self.url, {'daily_calorie_limit': '2000'}, follow=True)

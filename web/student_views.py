@@ -417,11 +417,6 @@ def student_profile(request, student):
         'meals': _meals(d),
     } for d in week]
 
-    upcoming_days = calorie_intake(
-        student, [today + timedelta(days=i) for i in range(1, calendar.PLANNING_DAYS_AHEAD + 1)]
-    )
-    upcoming = [d for d in upcoming_days if d.plates]
-
     return render(request, 'web/student_profile.html', {
         'student': student,
         'form': form,
@@ -439,8 +434,6 @@ def student_profile(request, student):
         'week_unknown': sum(d.unknown_plates for d in week),
         'gridlines': [{'label': f'{scale * i // 2:,}', 'pct': 50 * i} for i in (2, 1, 0)],
         'limit_pct': round(limit / scale * 100, 1) if limit else None,
-        'upcoming': upcoming,
-        'upcoming_total': sum(d.total for d in upcoming),
         'meal_split': _calorie_split(window),
     }, status=400 if form.errors else 200)
 

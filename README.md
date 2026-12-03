@@ -248,8 +248,8 @@ calorie intake. Intake is worked out from reservations each time the page loads,
 - Calories are read from the dish, so correcting a dish's figure also corrects past totals.
 
 The page shows today's total (split into breakfast and lunch), a bar chart of the last 7
-cafeteria days, the daily average over the days the student ate at the cafeteria in the last 30
-days, and paid meals coming up. Students can set an optional daily calorie limit
+cafeteria days, and the daily average over the days the student ate at the cafeteria in the last 30
+days. Students can set an optional daily calorie limit
 (`StudentProfile.daily_calorie_limit`, 800 to 6000 kcal). Days over the limit are marked on the
 page, and the student gets a notification (see below).
 

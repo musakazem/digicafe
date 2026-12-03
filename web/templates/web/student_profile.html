@@ -48,21 +48,6 @@
         <p class="stat-note">No paid meals in the last {{ average_window }} days.</p>
       {% endif %}
     </div>
-
-    <div class="card stat-tile">
-      <p class="stat-label">Coming up</p>
-      {% if upcoming %}
-        <p class="stat-value">{{ upcoming_total|kcal }}</p>
-        <ul class="stat-split">
-          {% for day in upcoming %}
-            <li>{{ day.date|date:"D j M" }} <span class="ml-auto tabular">{{ day.total|kcal }}</span></li>
-          {% endfor %}
-        </ul>
-      {% else %}
-        <p class="stat-value muted">–</p>
-        <p class="stat-note">Paid meals for the coming days show up here. Unpaid reservations don't count yet.</p>
-      {% endif %}
-    </div>
   </section>
 
   {# --- Last 7 cafeteria days ------------------------------------------------------------ #}
